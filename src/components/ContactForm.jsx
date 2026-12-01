@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { FaPaperPlane, FaWhatsapp } from 'react-icons/fa6'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { submitPublicEnquiry } from '../lib/publicEnquiry'
 import { usePublishedServices } from '../lib/publicContent'
 
@@ -8,14 +8,41 @@ const inputClasses =
   'mt-1.5 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 py-3 text-sm text-[var(--foreground)] transition duration-200 placeholder:text-[var(--muted)] focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/20'
 
 export default function ContactForm() {
+  const [searchParams] = useSearchParams()
   const { data: academicServices } = usePublishedServices('academic-solutions')
   const { data: businessServices } = usePublishedServices('business-solutions')
+  const isResumeEnquiry = searchParams.get('service') === 'resume'
+  const isStoreEnquiry = Boolean(searchParams.get('storeProduct'))
+  const resumeRequirements = [
+    ['Resume type', searchParams.get('resumeType') || 'Not selected'],
+    ['Target country', searchParams.get('country')],
+    ['Employment sector', searchParams.get('sector')],
+    ['Industry', searchParams.get('industry')],
+    ['Target job role', searchParams.get('jobRole')],
+    ['Experience level', searchParams.get('experience')],
+    ['Resume package', searchParams.get('package')],
+    ['Optional add-ons', searchParams.get('addOns')]
+  ]
+    .filter(([, value]) => value)
+    .map(([label, value]) => `${label}: ${value}`)
   const [form, setForm] = useState({
     name: '',
     email: '',
     phone: '',
-    type: '',
-    desc: '',
+    type: isResumeEnquiry
+      ? 'Resume Services'
+      : isStoreEnquiry
+        ? 'Custom Technology Solution'
+        : '',
+    desc: isResumeEnquiry
+      ? resumeRequirements.join('\n')
+      : isStoreEnquiry
+        ? [
+            `Product: ${searchParams.get('storeProduct')}`,
+            `Category: ${searchParams.get('storeCategory')}`,
+            `Configuration: ${searchParams.get('configuration')}`
+          ].filter((line) => !line.endsWith(': null') && !line.endsWith(': ')).join('\n')
+        : '',
   })
   const [consent, setConsent] = useState(false)
   const [requestState, setRequestState] = useState({ status: 'idle', message: '', whatsappUrl: '' })
@@ -144,6 +171,10 @@ export default function ContactForm() {
                   {option}
                 </option>
               ))}
+            </optgroup>
+
+            <optgroup label="Store Services">
+              <option value="Resume Services">Resume Services</option>
             </optgroup>
 
             <optgroup label="Other Requirements">

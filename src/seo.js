@@ -72,6 +72,10 @@ const routeMetadata = {
     title: 'Terms & Conditions | Tech in Air',
     description: 'Review the terms for using the Tech in Air website and for project development, technical explanation, documentation and related services.',
   },
+  '/no-refund-cancellation-policy': {
+    title: 'No Refund and Cancellation Policy | Tech in Air',
+    description: 'Review Tech in Air Store cancellation and refund terms for digital products and customized services, subject to applicable law.',
+  },
 }
 
 export function normalizePathname(pathname) {

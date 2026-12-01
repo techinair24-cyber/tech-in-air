@@ -1,14 +1,29 @@
 import React, { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { ChevronDown, Menu, X } from 'lucide-react'
+import {
+  ChevronDown,
+  Menu,
+  X,
+  ShoppingCart,
+  Heart,
+  Package
+} from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import ThemeToggle from './ThemeToggle'
 import { businessServices } from '../data/businessSolutions'
 import { getPublicMediaUrl, usePublishedPage, usePublishedServices } from '../lib/publicContent'
 import { getSafeInternalPath, getSiteSettings } from '../lib/pageContent.mjs'
+import { useStore } from '../context/StoreContext'
 
 const publicNavigationPaths = new Set([
-  '/', '/about', '/services', '/business-solutions', '/projects', '/reviews', '/contact',
+  '/',
+  '/about',
+  '/services',
+  '/business-solutions',
+  '/projects',
+  '/store',
+  '/reviews',
+  '/contact',
 ])
 
 const shortServiceTitles = {
@@ -18,6 +33,81 @@ const shortServiceTitles = {
   'android-development': 'Android App Development',
   'business-automation': 'Business Automation',
   'website-maintenance': 'Website Maintenance',
+}
+
+function StoreActions({ onNavigate }) {
+  const { cartCount, wishlistCount } = useStore()
+  const location = useLocation()
+
+  const actions = [
+    {
+      href: '/store/wishlist',
+      label: 'Wishlist',
+      count: wishlistCount,
+      Icon: Heart,
+      badgeClass: 'bg-red-500'
+    },
+    {
+      href: '/store/cart',
+      label: 'Shopping Cart',
+      count: cartCount,
+      Icon: ShoppingCart,
+      badgeClass: 'bg-blue-600'
+    },
+    {
+      href: '/store/orders',
+      label: 'Track Orders',
+      Icon: Package
+    }
+  ]
+
+  return (
+    <div className="flex shrink-0 items-center gap-1">
+
+      {actions.map((action) => {
+        const Icon = action.Icon
+        const active = location.pathname === action.href
+
+        return (
+          <Link
+            key={action.href}
+            to={action.href}
+            title={action.label}
+            aria-label={typeof action.count === 'number'
+              ? `${action.label}, ${action.count} items`
+              : action.label}
+            aria-current={active ? 'page' : undefined}
+            onClick={onNavigate}
+            className={`relative grid h-9 w-9 shrink-0 place-items-center rounded-xl transition-colors sm:h-10 sm:w-10 ${
+              active
+                ? 'bg-blue-500/10 text-blue-500'
+                : 'text-[var(--foreground)] hover:bg-blue-500/10 hover:text-blue-500'
+            }`}
+          >
+            <Icon
+              size={21}
+              strokeWidth={1.8}
+              fill={
+                active && action.href === '/store/wishlist'
+                  ? 'currentColor'
+                  : 'none'
+              }
+            />
+
+            {typeof action.count === 'number' && action.count > 0 && (
+              <span
+                className={`absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[10px] font-bold text-white ${action.badgeClass}`}
+              >
+                {action.count > 99 ? '99+' : action.count}
+              </span>
+            )}
+
+          </Link>
+        )
+      })}
+
+    </div>
+  )
 }
 
 export default function Navbar() {
@@ -42,8 +132,13 @@ export default function Navbar() {
   const defaultLinks = [
     { label: 'Home', href: '/' },
     { label: 'About', href: '/about' },
-    { label: 'Solutions', href: '/business-solutions', dropdown: true },
+    {
+      label: 'Solutions',
+      href: '/business-solutions',
+      dropdown: true
+    },
     { label: 'Projects', href: '/projects' },
+    { label: 'Store', href: '/store' },
     { label: 'Reviews', href: '/reviews' },
     { label: 'Contact', href: '/contact' },
   ]
@@ -54,11 +149,41 @@ export default function Navbar() {
       dropdown: item?.href === '/business-solutions',
     })).filter((item) => item.label && item.href)
     : []
-  const links = configuredLinks.length ? configuredLinks : defaultLinks
+  const baseLinks = configuredLinks.length
+    ? configuredLinks
+    : defaultLinks
+
+  const links = [...baseLinks]
+
+  if (!links.some((link) => link.href === '/store')) {
+    const projectsIndex = links.findIndex(
+      (link) => link.href === '/projects'
+    )
+
+    const storeLink = {
+      label: 'Store',
+      href: '/store',
+      dropdown: false
+    }
+
+    if (projectsIndex !== -1) {
+      links.splice(projectsIndex + 1, 0, storeLink)
+    } else {
+      links.push(storeLink)
+    }
+  }
+
   const brandName = typeof brand.name === 'string' && brand.name.trim() ? brand.name : 'Tech in Air'
   const logo = getPublicMediaUrl(brand.logoPath || brand.logo) || '/Logo/TA%20logo.png'
 
   const isActive = (href) => {
+    if (href === '/store') {
+      return (
+        location.pathname === '/store' ||
+        location.pathname.startsWith('/store/')
+      )
+    }
+
     if (href === '/business-solutions') {
       return (
         location.pathname === '/services' ||
@@ -74,10 +199,15 @@ export default function Navbar() {
       <div className="container flex h-full items-center justify-between">
         <Link to="/" className="flex shrink-0 items-center gap-2.5" aria-label={`${brandName} home`}>
           <img src={logo} alt="" className="h-11 w-11 object-contain" />
-          <span className="text-[15px] font-bold tracking-[-0.02em] text-[var(--foreground)]">{brandName}</span>
+          <span className="hidden text-[15px] font-bold tracking-[-0.02em] text-[var(--foreground)] sm:inline min-[390px]:inline">
+            {brandName}
+          </span>
         </Link>
 
-        <nav className="hidden items-center gap-7 md:flex" aria-label="Primary navigation">
+        <nav
+          className="hidden items-center gap-4 xl:flex 2xl:gap-6"
+          aria-label="Primary navigation"
+        >
           {links.map((link) => (
             link.dropdown ? (
               <div
@@ -205,17 +335,46 @@ export default function Navbar() {
                 </AnimatePresence>
               </div>
             ) : (
-              <Link key={link.label} to={link.href} className={`relative py-6 text-[14px] transition-colors ${isActive(link.href) ? 'text-[var(--accent)]' : 'text-[var(--foreground)]'}`}>
+              <Link
+                key={link.label}
+                to={link.href}
+                aria-current={isActive(link.href) ? 'page' : undefined}
+                className={`relative inline-flex items-center gap-1.5 whitespace-nowrap py-6 text-[14px] transition-colors ${
+                  isActive(link.href)
+                    ? 'text-[var(--accent)]'
+                    : 'text-[var(--foreground)]'
+                }`}
+              >
                 {link.label}
-                {isActive(link.href) && <motion.span layoutId="nav-active" className="absolute bottom-3 left-0 h-px w-full bg-[var(--accent)]" />}
+                {isActive(link.href) && (
+                  <motion.span
+                    layoutId="nav-active"
+                    className="absolute bottom-3 left-0 h-px w-full bg-[var(--accent)]"
+                  />
+                )}
               </Link>
             )
           ))}
-          <Link to="/contact" className="primary-button !min-h-10 px-5 py-2 text-[14px]">Let's Talk</Link>
+          <StoreActions />
+
+          <Link
+            to="/contact"
+            className="primary-button !min-h-10 shrink-0 whitespace-nowrap px-4 py-2 text-[14px]"
+          >
+            Let's Talk
+          </Link>
+
           <ThemeToggle />
         </nav>
 
-        <div className="flex items-center gap-1 md:hidden">
+        <div className="flex shrink-0 items-center gap-1 xl:hidden">
+          <StoreActions
+            onNavigate={() => {
+              setOpen(false)
+              setMobileSolutionsOpen(false)
+            }}
+          />
+
           <ThemeToggle />
           <button type="button" className="grid h-10 w-10 place-items-center rounded-full text-[var(--foreground)]" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} onClick={() => setOpen((current) => !current)}>
             {open ? <X size={21} /> : <Menu size={21} />}
@@ -230,7 +389,7 @@ export default function Navbar() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.2, ease: 'easeOut' }}
-            className="border-t border-[var(--border)] bg-[var(--bg)] px-6 py-5 md:hidden"
+            className="max-h-[calc(100dvh-72px)] overflow-y-auto border-t border-[var(--border)] bg-[var(--bg)] px-6 py-5 xl:hidden"
           >
             <div className="mx-auto flex max-w-xl flex-col gap-1">
               {links.map((link) => (
@@ -267,7 +426,22 @@ export default function Navbar() {
                     </AnimatePresence>
                   </div>
                 ) : (
-                  <Link key={link.label} to={link.href} onClick={() => setOpen(false)} className={`py-3 text-[15px] ${isActive(link.href) ? 'font-semibold text-[var(--accent)]' : 'text-[var(--foreground)]'}`}>{link.label}</Link>
+                  <Link
+                    key={link.label}
+                    to={link.href}
+                    onClick={() => {
+                      setOpen(false)
+                      setMobileSolutionsOpen(false)
+                    }}
+                    aria-current={isActive(link.href) ? 'page' : undefined}
+                    className={`flex items-center gap-2 py-3 text-[15px] ${
+                      isActive(link.href)
+                        ? 'font-semibold text-[var(--accent)]'
+                        : 'text-[var(--foreground)]'
+                    }`}
+                  >
+                    {link.label}
+                  </Link>
                 )
               ))}
               <Link to="/contact" onClick={() => setOpen(false)} className="primary-button mt-3 w-full">Let's Talk</Link>

@@ -5,7 +5,7 @@ import { getSafeExternalUrl, getSafeInternalPath, getSiteSettings } from '../lib
 
 const publicFooterPaths = new Set([
   '/', '/about', '/services', '/business-solutions', '/projects', '/reviews', '/contact',
-  '/privacy-policy', '/terms-and-conditions',
+  '/privacy-policy', '/terms-and-conditions', '/no-refund-cancellation-policy',
 ])
 
 export default function Footer(){
@@ -74,6 +74,7 @@ export default function Footer(){
           <ul>
             <li><Link to="/privacy-policy">Privacy Policy</Link></li>
             <li><Link to="/terms-and-conditions">Terms &amp; Conditions</Link></li>
+            <li><Link to="/no-refund-cancellation-policy">No Refund and Cancellation Policy</Link></li>
           </ul>
         </div>
       </div>

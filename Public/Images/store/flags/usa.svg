@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 50" role="img">
+  <defs>
+    <pattern id="stripes" width="80" height="7.6923" patternUnits="userSpaceOnUse">
+      <path fill="#b22234" d="M0 0h80v3.846h-80z"/>
+    </pattern>
+    <pattern id="stars" width="10" height="7.7" patternUnits="userSpaceOnUse">
+      <path fill="#fff" d="m5 1 1.05 2.2 2.43.35-1.76 1.72.42 2.42L5 6.55l-2.14 1.14.41-2.42L1.52 3.55l2.43-.35z"/>
+    </pattern>
+  </defs>
+  <path fill="#fff" d="M0 0h80v50H0z"/>
+  <path fill="url(#stripes)" d="M0 0h80v50H0z"/>
+  <path fill="#3c3b6e" d="M0 0h35v26.92H0z"/>
+  <path fill="url(#stars)" d="M1 1h33v24.9H1z"/>
+</svg>

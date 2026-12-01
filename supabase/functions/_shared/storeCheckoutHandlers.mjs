@@ -1,0 +1,709 @@
+import { storeProducts } from '../../../src/data/storeProducts.js'
+import {
+  checkStoreRateLimit,
+  createRazorpayOrder,
+  findRazorpayOrdersByReceipt,
+  getRazorpayOrder,
+  getRazorpayOrderPayments,
+  getRazorpayPayment,
+  getRazorpayRefund,
+  getStorePaymentReadiness,
+  parseJsonObject,
+  razorpayRequest,
+  sha256Hex,
+  StoreCheckoutError,
+  validateRazorpayOrder,
+  validateRazorpayPayment,
+  validateRazorpayRefund,
+  validateStoreOrderPayload,
+  verifyRazorpayPaymentSignature,
+  verifyRazorpayWebhookSignature
+} from './storeCheckoutCore.mjs'
+import { CAREER_ADD_ONS } from '../../../src/data/careerServices.js'
+
+function isRecord(value) {
+  return Boolean(value && typeof value === 'object' && !Array.isArray(value))
+}
+
+function canonicalize(value) {
+  if (Array.isArray(value)) return value.map(canonicalize)
+  if (!isRecord(value)) return value
+  return Object.fromEntries(
+    Object.keys(value).sort().map((key) => [key, canonicalize(value[key])])
+  )
+}
+
+function requireSecretToken(request, header) {
+  const token = request.headers.get(header) || ''
+  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) {
+    throw new StoreCheckoutError('invalid_token', 'The checkout session is invalid.', 401)
+  }
+  return token
+}
+
+async function rpc(service, name, args) {
+  const { data, error } = await service.rpc(name, args)
+  if (error) {
+    throw new StoreCheckoutError('database_unavailable', 'Checkout is temporarily unavailable.', 503)
+  }
+  return data
+}
+
+function getPolicyVersions(env) {
+  return {
+    terms: env.STORE_TERMS_POLICY_VERSION,
+    privacy: env.STORE_PRIVACY_POLICY_VERSION,
+    cancellationRefund: env.STORE_CANCEL_REFUND_POLICY_VERSION
+  }
+}
+
+function databaseItems(pricing) {
+  return pricing.items.map((item) => ({
+    product_id: item.productId,
+    product_slug: item.productSlug,
+    product_name: item.productName,
+    category_id: item.categoryId,
+    configuration: item.configuration,
+    selected_addons: item.selectedAddons.map((id) => {
+      const addon = CAREER_ADD_ONS.find((candidate) => candidate.id === id)
+      const line = item.pricingBreakdown.lines.find((candidate) =>
+        candidate.label === addon?.name
+      )
+      return {
+        id,
+        label: addon?.name || id,
+        amountPaise: line?.amountPaise || 0
+      }
+    }),
+    pricing_breakdown: item.pricingBreakdown,
+    delivery_speed: item.deliverySpeed,
+    quantity: item.quantity,
+    unit_price_paise: item.unitPricePaise,
+    total_price_paise: item.totalPricePaise
+  }))
+}
+
+function createRequestHashInput(order) {
+  return {
+    customer: order.customer,
+    deliveryMethod: order.deliveryMethod,
+    additionalRequirements: order.additionalRequirements,
+    consentSnapshot: {
+      termsVersion: order.consentSnapshot.termsVersion,
+      privacyVersion: order.consentSnapshot.privacyVersion,
+      cancellationRefundVersion: order.consentSnapshot.cancellationRefundVersion
+    },
+    items: order.items
+  }
+}
+
+function razorpayCredentials(env) {
+  return {
+    keyId: env.RAZORPAY_KEY_ID,
+    keySecret: env.RAZORPAY_KEY_SECRET
+  }
+}
+
+function requirePaymentReadiness(env) {
+  if (!getStorePaymentReadiness(env).enabled) {
+    throw new StoreCheckoutError('payments_disabled', 'Online payments are not enabled for this Store yet.', 503)
+  }
+}
+
+function requireTokenHash(value, field) {
+  if (typeof value !== 'string' || !/^[0-9a-f]{64}$/.test(value)) {
+    throw new StoreCheckoutError('invalid_provider_response', `${field} could not be verified.`, 502)
+  }
+  return value
+}
+
+async function attachProviderOrder(service, attempt, order) {
+  validateRazorpayOrder(order, {
+    amountPaise: attempt.amountPaise,
+    receipt: attempt.receipt
+  })
+  const data = await rpc(service, 'attach_store_razorpay_order', {
+    p_attempt_id: attempt.attemptId,
+    p_razorpay_order_id: order.id
+  })
+  if (!isRecord(data) || data.razorpayOrderId !== order.id) {
+    throw new StoreCheckoutError('database_unavailable', 'Payment order status is being reconciled.', 503)
+  }
+  return order
+}
+
+async function reconcileProviderOrder(service, attempt, env, fetchImpl) {
+  const found = await findRazorpayOrdersByReceipt({
+    ...razorpayCredentials(env),
+    receipt: attempt.receipt,
+    fetchImpl
+  })
+  if (!found) return null
+  return attachProviderOrder(service, attempt, found)
+}
+
+export async function paymentStatusHandler({ env }) {
+  const readiness = getStorePaymentReadiness(env)
+  return {
+    enabled: readiness.enabled,
+    publicKey: readiness.enabled ? readiness.publicKey : null,
+    currency: 'INR',
+    reason: readiness.enabled
+      ? null
+      : 'Payments remain disabled until backend, policy, and database readiness are confirmed.'
+  }
+}
+
+export async function createOrderHandler({
+  request,
+  body,
+  env,
+  service,
+  fetchImpl = fetch
+}) {
+  requirePaymentReadiness(env)
+  await checkStoreRateLimit(service, request, 'create-order', 5, 600)
+
+  const order = validateStoreOrderPayload(body, {
+    products: storeProducts,
+    policyVersions: getPolicyVersions(env)
+  })
+  const idempotencyToken = requireSecretToken(request, 'idempotency-key')
+  const accessToken = requireSecretToken(request, 'x-store-order-token')
+  if (idempotencyToken === accessToken) {
+    throw new StoreCheckoutError('invalid_token', 'The checkout session is invalid.', 400)
+  }
+
+  const idempotencyHash = await sha256Hex(idempotencyToken)
+  const accessTokenHash = await sha256Hex(accessToken)
+  const requestHash = await sha256Hex(
+    JSON.stringify(canonicalize(createRequestHashInput(order)))
+  )
+  const pricing = order.pricing
+  const orderData = await rpc(service, 'create_store_order_atomic', {
+    p_idempotency_hash: idempotencyHash,
+    p_access_token_hash: accessTokenHash,
+    p_request_hash: requestHash,
+    p_customer_name: order.customer.name,
+    p_customer_email: order.customer.email,
+    p_customer_phone: order.customer.phone,
+    p_customer_whatsapp: order.customer.whatsapp,
+    p_delivery_method: order.deliveryMethod,
+    p_customer_requirements: order.additionalRequirements,
+    p_consent_snapshot: order.consentSnapshot,
+    p_items: databaseItems(pricing),
+    p_pricing_version: pricing.pricingVersion,
+    p_subtotal_paise: pricing.subtotalPaise,
+    p_discount_paise: pricing.discountPaise,
+    p_tax_paise: 0,
+    p_total_paise: pricing.totalPaise
+  })
+  if (!isRecord(orderData) || typeof orderData.orderNumber !== 'string') {
+    throw new StoreCheckoutError('database_unavailable', 'Checkout is temporarily unavailable.', 503)
+  }
+
+  if (!orderData.created) {
+    const status = await rpc(service, 'get_store_order_status', {
+      p_order_number: orderData.orderNumber,
+      p_access_token_hash: accessTokenHash
+    })
+    if (status?.paymentStatus === 'paid') {
+      return {
+        orderNumber: orderData.orderNumber,
+        paymentStatus: 'paid',
+        alreadyPaid: true
+      }
+    }
+  }
+
+  const attempt = await rpc(service, 'prepare_store_payment_attempt', {
+    p_order_number: orderData.orderNumber,
+    p_access_token_hash: accessTokenHash,
+    p_request_hash: requestHash
+  })
+  if (!isRecord(attempt) || typeof attempt.attemptId !== 'string') {
+    throw new StoreCheckoutError('database_unavailable', 'Checkout is temporarily unavailable.', 503)
+  }
+
+  let razorpayOrder = null
+  if (attempt.state === 'provider_order_created' && attempt.razorpayOrderId) {
+    razorpayOrder = await getRazorpayOrder({
+      ...razorpayCredentials(env),
+      orderId: attempt.razorpayOrderId,
+      fetchImpl
+    })
+    validateRazorpayOrder(razorpayOrder, {
+      amountPaise: attempt.amountPaise,
+      receipt: attempt.receipt
+    })
+  } else if (attempt.state === 'reconciliation_required') {
+    razorpayOrder = await reconcileProviderOrder(service, attempt, env, fetchImpl)
+    if (!razorpayOrder) {
+      return {
+        orderNumber: orderData.orderNumber,
+        paymentStatus: 'verification_pending',
+        message: 'Payment order status is being reconciled. Do not retry payment yet.'
+      }
+    }
+  } else if (attempt.state === 'creating') {
+    try {
+      razorpayOrder = await createRazorpayOrder({
+        ...razorpayCredentials(env),
+        amountPaise: attempt.amountPaise,
+        receipt: attempt.receipt,
+        fetchImpl
+      })
+      validateRazorpayOrder(razorpayOrder, {
+        amountPaise: attempt.amountPaise,
+        receipt: attempt.receipt
+      })
+    } catch (error) {
+      if (error?.code === 'provider_rejected') {
+        await rpc(service, 'set_store_payment_attempt_state', {
+          p_attempt_id: attempt.attemptId,
+          p_state: 'failed',
+          p_failure_code: error.code
+        })
+        throw error
+      }
+      await rpc(service, 'set_store_payment_attempt_state', {
+        p_attempt_id: attempt.attemptId,
+        p_state: 'reconciliation_required',
+        p_failure_code: error?.code || 'provider_outcome_unknown'
+      })
+      const reconciliationAttempt = { ...attempt, state: 'reconciliation_required' }
+      try {
+        razorpayOrder = await reconcileProviderOrder(
+          service,
+          reconciliationAttempt,
+          env,
+          fetchImpl
+        )
+      } catch {
+        return {
+          orderNumber: orderData.orderNumber,
+          paymentStatus: 'verification_pending',
+          message: 'Payment order status is being reconciled. Do not retry payment yet.'
+        }
+      }
+      if (!razorpayOrder) {
+        return {
+          orderNumber: orderData.orderNumber,
+          paymentStatus: 'verification_pending',
+          message: 'Payment order status is being reconciled. Do not retry payment yet.'
+        }
+      }
+    }
+  } else {
+    throw new StoreCheckoutError('payment_attempt_unavailable', 'Payment order status is being reconciled.', 503)
+  }
+
+  if (razorpayOrder?.status === 'paid') {
+    if (attempt.state !== 'provider_order_created') {
+      await attachProviderOrder(service, attempt, razorpayOrder)
+    }
+    const reconciledStatus = await reconcilePaidOrder({
+      service,
+      env,
+      providerOrderId: razorpayOrder.id,
+      fetchImpl
+    })
+    if (reconciledStatus !== 'captured') {
+      throw new StoreCheckoutError('capture_pending', 'Payment capture confirmation is pending.', 503)
+    }
+    return {
+      orderNumber: orderData.orderNumber,
+      paymentStatus: 'paid',
+      alreadyPaid: true
+    }
+  }
+
+  if (attempt.state === 'provider_order_created') {
+    return {
+      orderNumber: orderData.orderNumber,
+      razorpayOrderId: razorpayOrder.id,
+      amountPaise: attempt.amountPaise,
+      currency: 'INR',
+      keyId: env.RAZORPAY_KEY_ID
+    }
+  }
+
+  if (!razorpayOrder) {
+    throw new StoreCheckoutError('provider_order_unavailable', 'The payment order could not be prepared.', 503)
+  }
+  await attachProviderOrder(service, attempt, razorpayOrder)
+  return {
+    orderNumber: orderData.orderNumber,
+    razorpayOrderId: razorpayOrder.id,
+    amountPaise: attempt.amountPaise,
+    currency: 'INR',
+    keyId: env.RAZORPAY_KEY_ID
+  }
+}
+
+function callbackBody(body) {
+  if (!isRecord(body)) {
+    throw new StoreCheckoutError('invalid_request', 'The payment response is invalid.')
+  }
+  const allowed = ['orderNumber', 'razorpay_order_id', 'razorpay_payment_id', 'razorpay_signature']
+  if (Object.keys(body).some((key) => !allowed.includes(key))) {
+    throw new StoreCheckoutError('invalid_request', 'The payment response is invalid.')
+  }
+  if (
+    typeof body.orderNumber !== 'string' ||
+    body.orderNumber.length > 50 ||
+    typeof body.razorpay_order_id !== 'string' ||
+    typeof body.razorpay_payment_id !== 'string' ||
+    typeof body.razorpay_signature !== 'string'
+  ) {
+    throw new StoreCheckoutError('invalid_request', 'The payment response is invalid.')
+  }
+  return body
+}
+
+async function saveProviderPayment(service, context, providerPayment) {
+  const verified = validateRazorpayPayment(providerPayment, {
+    razorpayOrderId: context.razorpayOrderId,
+    amountPaise: context.totalPaise
+  })
+
+  if (verified.status === 'captured') {
+    const result = await rpc(service, 'confirm_store_payment_atomic', {
+      p_razorpay_order_id: verified.orderId,
+      p_razorpay_payment_id: verified.paymentId,
+      p_amount_paise: verified.amountPaise,
+      p_currency: verified.currency,
+      p_payment_method: verified.method
+    })
+    if (!isRecord(result) || typeof result.paymentStatus !== 'string') {
+      throw new StoreCheckoutError('payment_state_unavailable', 'Payment status is being reconciled.', 503)
+    }
+    return { status: result.paymentStatus, result }
+  }
+  if (verified.status === 'authorized') {
+    const result = await rpc(service, 'record_store_payment_authorized', {
+      p_razorpay_order_id: verified.orderId,
+      p_razorpay_payment_id: verified.paymentId,
+      p_amount_paise: verified.amountPaise,
+      p_currency: verified.currency,
+      p_payment_method: verified.method
+    })
+    if (!isRecord(result) || typeof result.paymentStatus !== 'string') {
+      throw new StoreCheckoutError('payment_state_unavailable', 'Payment status is being reconciled.', 503)
+    }
+    return { status: result.paymentStatus, result }
+  }
+  if (verified.status === 'failed') {
+    const recorded = await rpc(service, 'record_store_payment_failed', {
+      p_razorpay_order_id: verified.orderId,
+      p_razorpay_payment_id: verified.paymentId,
+      p_amount_paise: verified.amountPaise,
+      p_currency: verified.currency
+    })
+    if (recorded !== true) {
+      throw new StoreCheckoutError('payment_state_unavailable', 'Payment status is being reconciled.', 503)
+    }
+    return { status: 'failed', result: null }
+  }
+  return { status: verified.status, result: null }
+}
+
+export async function verifyPaymentHandler({
+  request,
+  body,
+  env,
+  service,
+  fetchImpl = fetch
+}) {
+  requirePaymentReadiness(env)
+  await checkStoreRateLimit(service, request, 'verify-payment', 10, 600)
+  const accessToken = requireSecretToken(request, 'x-store-order-token')
+  const accessTokenHash = await sha256Hex(accessToken)
+  const callback = callbackBody(body)
+  const context = await rpc(service, 'get_store_payment_context', {
+    p_order_number: callback.orderNumber,
+    p_access_token_hash: accessTokenHash
+  })
+  if (!isRecord(context) || !context.razorpayOrderId) {
+    throw new StoreCheckoutError('order_not_found', 'The order could not be verified.', 404)
+  }
+  if (callback.razorpay_order_id !== context.razorpayOrderId) {
+    throw new StoreCheckoutError('provider_order_mismatch', 'The payment response could not be verified.', 400)
+  }
+
+  const signatureValid = await verifyRazorpayPaymentSignature({
+    secret: env.RAZORPAY_KEY_SECRET,
+    razorpayOrderId: context.razorpayOrderId,
+    razorpayPaymentId: callback.razorpay_payment_id,
+    signature: callback.razorpay_signature
+  })
+  if (!signatureValid) {
+    throw new StoreCheckoutError('invalid_signature', 'The payment response could not be verified.', 400)
+  }
+
+  const providerPayment = await getRazorpayPayment({
+    ...razorpayCredentials(env),
+    paymentId: callback.razorpay_payment_id,
+    fetchImpl
+  })
+  const saved = await saveProviderPayment(service, context, providerPayment)
+  return {
+    orderNumber: callback.orderNumber,
+    paymentStatus: saved.status === 'captured' ? 'paid' : saved.status,
+    orderStatus: saved.result?.orderStatus || null,
+    duplicateCapture: saved.result?.duplicateCapture === true
+  }
+}
+
+export async function orderStatusHandler({ request, body, env, service }) {
+  await checkStoreRateLimit(service, request, 'order-status', 30, 600)
+  const accessToken = requireSecretToken(request, 'x-store-order-token')
+  if (
+    !isRecord(body) ||
+    Object.keys(body).some((key) => key !== 'orderNumber') ||
+    typeof body.orderNumber !== 'string' ||
+    body.orderNumber.length > 50
+  ) {
+    throw new StoreCheckoutError('invalid_request', 'The order status request is invalid.')
+  }
+  const data = await rpc(service, 'get_store_order_status', {
+    p_order_number: body.orderNumber,
+    p_access_token_hash: await sha256Hex(accessToken)
+  })
+  if (!isRecord(data)) {
+    throw new StoreCheckoutError('order_not_found', 'The order could not be found.', 404)
+  }
+  return data
+}
+
+async function providerPaymentContext(service, providerOrderId) {
+  const context = await rpc(service, 'get_store_payment_context_by_provider_order', {
+    p_razorpay_order_id: providerOrderId
+  })
+  if (!isRecord(context)) {
+    throw new StoreCheckoutError('payment_mapping_not_found', 'Payment mapping was not found.', 404)
+  }
+  return context
+}
+
+async function reconcileWebhookPayment({
+  service,
+  env,
+  paymentId,
+  providerOrderId,
+  fetchImpl
+}) {
+  const context = await providerPaymentContext(service, providerOrderId)
+  const providerPayment = await getRazorpayPayment({
+    ...razorpayCredentials(env),
+    paymentId,
+    fetchImpl
+  })
+  const verified = validateRazorpayPayment(providerPayment, {
+    razorpayOrderId: context.razorpayOrderId,
+    amountPaise: context.totalPaise
+  })
+  await saveProviderPayment(service, context, providerPayment)
+  return verified.status
+}
+
+async function reconcilePaidOrder({
+  service,
+  env,
+  providerOrderId,
+  fetchImpl
+}) {
+  const context = await providerPaymentContext(service, providerOrderId)
+  const response = await getRazorpayOrderPayments({
+    ...razorpayCredentials(env),
+    orderId: providerOrderId,
+    fetchImpl
+  })
+  if (!Array.isArray(response.items)) {
+    throw new StoreCheckoutError('provider_response_invalid', 'Order payment status is unavailable.', 503)
+  }
+  const captured = response.items.find((payment) => payment.status === 'captured')
+  if (!captured) return 'pending'
+  return reconcileWebhookPayment({
+    service,
+    env,
+    paymentId: captured.id,
+    providerOrderId,
+    fetchImpl
+  })
+}
+
+async function reconcileRefund({
+  service,
+  env,
+  refundId,
+  fetchImpl
+}) {
+  const providerRefund = await getRazorpayRefund({
+    ...razorpayCredentials(env),
+    refundId,
+    fetchImpl
+  })
+  if (!isRecord(providerRefund) || typeof providerRefund.payment_id !== 'string') {
+    throw new StoreCheckoutError('provider_response_invalid', 'Refund status is unavailable.', 503)
+  }
+  const context = await rpc(service, 'get_store_payment_context_by_payment_id', {
+    p_razorpay_payment_id: providerRefund.payment_id
+  })
+  if (!isRecord(context)) {
+    throw new StoreCheckoutError('payment_mapping_not_found', 'Refund payment mapping was not found.', 404)
+  }
+  const refund = validateRazorpayRefund(providerRefund, {
+    razorpayPaymentId: providerRefund.payment_id
+  })
+  if (refund.status === 'created') {
+    throw new StoreCheckoutError('refund_pending', 'Refund status is being reconciled.', 503)
+  }
+
+  const result = await rpc(
+    service,
+    refund.status === 'processed'
+      ? 'apply_store_refund_atomic'
+      : 'record_store_refund_failed',
+    {
+      p_razorpay_refund_id: refund.refundId,
+      p_razorpay_payment_id: refund.paymentId,
+      p_amount_paise: refund.amountPaise
+    }
+  )
+  if (!isRecord(result) || typeof result.paymentStatus !== 'string') {
+    throw new StoreCheckoutError('refund_state_unavailable', 'Refund status is being reconciled.', 503)
+  }
+  return refund.status
+}
+
+export async function paymentWebhookHandler({
+  request,
+  rawBody,
+  env,
+  service,
+  fetchImpl = fetch
+}) {
+  if (!env.RAZORPAY_WEBHOOK_SECRET) {
+    throw new StoreCheckoutError('webhook_not_configured', 'Webhook verification is not configured.', 503)
+  }
+  const signature = request.headers.get('x-razorpay-signature') || ''
+  const eventId = request.headers.get('x-razorpay-event-id') || ''
+  if (!eventId || eventId.length > 120) {
+    throw new StoreCheckoutError('invalid_webhook', 'The webhook event is invalid.', 400)
+  }
+  const verified = await verifyRazorpayWebhookSignature({
+    secret: env.RAZORPAY_WEBHOOK_SECRET,
+    rawBody,
+    signature
+  })
+  if (!verified) {
+    throw new StoreCheckoutError('invalid_webhook_signature', 'The webhook could not be verified.', 400)
+  }
+  const event = parseJsonObject(rawBody)
+  if (
+    !event ||
+    event.id !== eventId ||
+    typeof event.event !== 'string' ||
+    ![
+      'payment.authorized',
+      'payment.captured',
+      'payment.failed',
+      'order.paid',
+      'refund.processed',
+      'refund.failed'
+    ].includes(event.event)
+  ) {
+    throw new StoreCheckoutError('invalid_webhook', 'The webhook event is invalid.', 400)
+  }
+
+  const claim = await rpc(service, 'claim_store_webhook_event', {
+    p_provider_event_id: eventId,
+    p_event_type: event.event
+  })
+  if (!isRecord(claim) || typeof claim.status !== 'string') {
+    throw new StoreCheckoutError('webhook_claim_unavailable', 'Webhook processing is being retried.', 503)
+  }
+  if (claim.status === 'processed') {
+    return { received: true, duplicate: true }
+  }
+  if (claim.status === 'processing') {
+    throw new StoreCheckoutError('webhook_already_processing', 'Webhook processing is being retried.', 503)
+  }
+  if (claim.status !== 'claimed' || typeof claim.processingToken !== 'string') {
+    throw new StoreCheckoutError('webhook_claim_unavailable', 'Webhook processing is being retried.', 503)
+  }
+  const processingToken = claim.processingToken
+
+  try {
+    let result = 'ignored'
+    if (event.event === 'refund.processed' || event.event === 'refund.failed') {
+      const refund = event.payload?.refund?.entity
+      result = await reconcileRefund({
+        service,
+        env,
+        refundId: refund?.id,
+        fetchImpl
+      })
+    } else if (event.event === 'order.paid') {
+      const order = event.payload?.order?.entity
+      if (!order?.id) throw new StoreCheckoutError('invalid_webhook', 'The order event is invalid.', 400)
+      const providerOrder = await getRazorpayOrder({
+        ...razorpayCredentials(env),
+        orderId: order.id,
+        fetchImpl
+      })
+      const context = await providerPaymentContext(service, order.id)
+      validateRazorpayOrder(providerOrder, {
+        amountPaise: context.totalPaise,
+        receipt: providerOrder.receipt
+      })
+      result = await reconcilePaidOrder({
+        service,
+        env,
+        providerOrderId: order.id,
+        fetchImpl
+      })
+      if (result !== 'captured') {
+        throw new StoreCheckoutError('capture_pending', 'Order payment confirmation is pending.', 503)
+      }
+    } else {
+      const payment = event.payload?.payment?.entity
+      if (!payment?.id || !payment?.order_id) {
+        throw new StoreCheckoutError('invalid_webhook', 'The payment event is invalid.', 400)
+      }
+      result = await reconcileWebhookPayment({
+        service,
+        env,
+        paymentId: payment.id,
+        providerOrderId: payment.order_id,
+        fetchImpl
+      })
+      if (event.event === 'payment.captured' && !['captured', 'refunded'].includes(result)) {
+        throw new StoreCheckoutError('capture_pending', 'Payment capture confirmation is pending.', 503)
+      }
+      if (result === 'created') {
+        throw new StoreCheckoutError('payment_pending', 'Payment status is being reconciled.', 503)
+      }
+    }
+    const finished = await rpc(service, 'finish_store_webhook_event', {
+      p_provider_event_id: eventId,
+      p_processing_token: processingToken,
+      p_processing_status: 'processed'
+    })
+    if (finished !== true) {
+      throw new StoreCheckoutError('webhook_finish_unavailable', 'Webhook processing is being retried.', 503)
+    }
+    return { received: true, status: result }
+  } catch (error) {
+    const finished = await rpc(service, 'finish_store_webhook_event', {
+      p_provider_event_id: eventId,
+      p_processing_token: processingToken,
+      p_processing_status: 'failed'
+    })
+    if (finished !== true) {
+      throw new StoreCheckoutError('webhook_finish_unavailable', 'Webhook processing is being retried.', 503)
+    }
+    throw error
+  }
+}

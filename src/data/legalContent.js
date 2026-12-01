@@ -268,4 +268,50 @@ export const legalContent = {
       },
     ],
   },
+  noRefundAndCancellationPolicy: {
+    title: 'No Refund and Cancellation Policy',
+    lastUpdated: {
+      dateTime: '2026-12-01',
+      label: '1 December 2026',
+    },
+    introduction: [
+      'This policy applies to digital products and customized services purchased through the Tech in Air Store. It should be read with our Terms & Conditions and does not limit rights or remedies available under applicable law.',
+    ],
+    sections: [
+      {
+        title: 'Successfully delivered products and services',
+        paragraphs: [
+          'Successfully delivered digital products and customized services are non-refundable, subject to applicable law and the remedies described below.',
+        ],
+      },
+      {
+        title: 'Downloaded digital assets',
+        paragraphs: [
+          'Downloaded or successfully delivered source code, resumes, documents, templates and other digital assets are non-refundable, subject to applicable law.',
+        ],
+      },
+      {
+        title: 'Change of mind and cancellation requests',
+        paragraphs: [
+          'A change of mind, incorrect package selection or personal reason does not qualify for an automatic refund. Please review the selected package, configuration, price and requirements before placing an order.',
+          'You may contact us to request cancellation. We will review the request in light of the order status, applicable law and the circumstances; submitting a request does not by itself guarantee a refund.',
+        ],
+      },
+      {
+        title: 'Payment, delivery and product issues',
+        paragraphs: [
+          'Duplicate payments will be investigated and appropriately corrected or refunded when verified, in accordance with applicable consumer protection laws and payment-provider procedures.',
+          'If an order is not delivered, or a delivered product is defective or materially different from what was agreed, contact us with your order details so we can investigate and provide an appropriate remedy, including correction, replacement or refund where required by applicable consumer protection laws.',
+          'Nothing in this policy excludes or restricts consumer rights, remedies or refunds required by applicable consumer protection laws or other applicable law.',
+        ],
+      },
+      {
+        title: 'Contact Tech in Air',
+        paragraphs: [
+          'For help with a cancellation, payment or delivery issue, contact Tech in Air through our existing support channels:\nEmail: tech.in.air24@gmail.com\nPhone/WhatsApp: +91 83108 08011\nContact page: https://tech-in-air.vercel.app/contact',
+          'Please include your order number and a clear description of the issue. Do not send passwords, OTPs or payment credentials.',
+        ],
+      },
+    ],
+  },
 }

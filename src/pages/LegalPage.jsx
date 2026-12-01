@@ -4,6 +4,10 @@ import { legalContent } from '../data/legalContent'
 
 export default function LegalPage({ page }) {
   const content = legalContent[page]
+  const lastUpdated = content.lastUpdated || {
+    dateTime: '2026-10-12',
+    label: '12 October 2026'
+  }
 
   return (
     <div>
@@ -12,7 +16,7 @@ export default function LegalPage({ page }) {
         <article className="mx-auto max-w-4xl rounded-3xl border border-slate-200/80 bg-white/80 px-5 py-7 shadow-lg shadow-slate-200/50 dark:border-slate-700 dark:bg-slate-900/60 dark:shadow-black/20 sm:px-8 md:px-10 md:py-10">
           <p className="mb-7 text-sm font-medium text-slate-600 dark:text-slate-300">
             <span className="font-semibold text-slate-800 dark:text-slate-100">Last updated: </span>
-            <time dateTime="2026-10-12">12 October 2026</time>
+            <time dateTime={lastUpdated.dateTime}>{lastUpdated.label}</time>
           </p>
 
           {content.introduction && (
