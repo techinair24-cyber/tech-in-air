@@ -410,13 +410,16 @@ test('authorized payments remain pending and incorrect amount or invalid signatu
 
 test('a failed webhook cannot downgrade a provider-captured payment', async () => {
   const rawBody = JSON.stringify({
-    id: 'evt_captured',
+    entity: 'event',
+    account_id: 'acc_test',
     event: 'payment.failed',
+    contains: ['payment'],
     payload: {
       payment: {
         entity: { id: 'pay_abc123', order_id: 'order_abc123' }
       }
-    }
+    },
+    created_at: 1700000000
   })
   const service = mockService({
     claim_store_webhook_event: () => ({
@@ -452,10 +455,24 @@ test('a failed webhook cannot downgrade a provider-captured payment', async () =
   assert.equal(result.status, 'captured')
   assert.equal(service.calls.some((call) => call.name === 'confirm_store_payment_atomic'), true)
   assert.equal(service.calls.some((call) => call.name === 'record_store_payment_failed'), false)
+  const claim = service.calls.find((call) => call.name === 'claim_store_webhook_event')
+  assert.equal(claim.args.p_provider_event_id, 'evt_captured')
+  assert.equal(claim.args.p_event_type, 'payment.failed')
 })
 
 test('webhook duplicates are acknowledged without repeating provider work', async () => {
-  const rawBody = JSON.stringify({ id: 'evt_duplicate', event: 'payment.captured' })
+  const rawBody = JSON.stringify({
+    entity: 'event',
+    account_id: 'acc_test',
+    event: 'payment.captured',
+    contains: ['payment'],
+    payload: {
+      payment: {
+        entity: { id: 'pay_abc123', order_id: 'order_abc123' }
+      }
+    },
+    created_at: 1700000000
+  })
   const service = mockService({
     claim_store_webhook_event: () => ({ status: 'processed' })
   })
@@ -476,13 +493,16 @@ test('webhook duplicates are acknowledged without repeating provider work', asyn
 
 test('actively processing webhook events return a retryable error instead of an acknowledgement', async () => {
   const rawBody = JSON.stringify({
-    id: 'evt_active',
+    entity: 'event',
+    account_id: 'acc_test',
     event: 'payment.captured',
+    contains: ['payment'],
     payload: {
       payment: {
         entity: { id: 'pay_abc123', order_id: 'order_abc123' }
       }
-    }
+    },
+    created_at: 1700000000
   })
   const service = mockService({
     claim_store_webhook_event: () => ({ status: 'processing' })
@@ -507,13 +527,16 @@ test('actively processing webhook events return a retryable error instead of an 
 
 test('failed payment RPC results leave webhook events retryable', async () => {
   const rawBody = JSON.stringify({
-    id: 'evt_unrecorded_failure',
+    entity: 'event',
+    account_id: 'acc_test',
     event: 'payment.failed',
+    contains: ['payment'],
     payload: {
       payment: {
         entity: { id: 'pay_abc123', order_id: 'order_abc123' }
       }
-    }
+    },
+    created_at: 1700000000
   })
   const service = mockService({
     claim_store_webhook_event: () => ({
@@ -559,13 +582,16 @@ test('failed payment RPC results leave webhook events retryable', async () => {
 
 test('refund failure webhooks are recorded without applying a refund amount', async () => {
   const rawBody = JSON.stringify({
-    id: 'evt_refund_failed',
+    entity: 'event',
+    account_id: 'acc_test',
     event: 'refund.failed',
+    contains: ['refund'],
     payload: {
       refund: {
         entity: { id: 'rfnd_abc123', payment_id: 'pay_abc123' }
       }
-    }
+    },
+    created_at: 1700000000
   })
   const service = mockService({
     claim_store_webhook_event: () => ({
@@ -613,6 +639,74 @@ test('refund failure webhooks are recorded without applying a refund amount', as
       .args.p_processing_status,
     'processed'
   )
+})
+
+test('rejects missing event IDs, invalid signatures, and malformed or unsupported payloads before claiming', async () => {
+  const service = mockService()
+  const validPayload = JSON.stringify({
+    entity: 'event',
+    account_id: 'acc_test',
+    event: 'payment.captured',
+    contains: ['payment'],
+    payload: {
+      payment: {
+        entity: { id: 'pay_abc123', order_id: 'order_abc123' }
+      }
+    },
+    created_at: 1700000000
+  })
+
+  const assertRejectedBeforeClaim = async ({ rawBody, signature, eventId, code }) => {
+    await assert.rejects(
+      () => paymentWebhookHandler({
+        request: request({
+          'x-razorpay-signature': signature,
+          ...(eventId ? { 'x-razorpay-event-id': eventId } : {})
+        }),
+        rawBody,
+        env: enabledEnv,
+        service
+      }),
+      (error) => error.code === code && error.status === 400
+    )
+    assert.equal(service.calls.length, 0)
+  }
+
+  const validSignature = await hmac(enabledEnv.RAZORPAY_WEBHOOK_SECRET, validPayload)
+  await assertRejectedBeforeClaim({
+    rawBody: validPayload,
+    signature: validSignature,
+    code: 'invalid_webhook_event_id'
+  })
+  await assertRejectedBeforeClaim({
+    rawBody: validPayload,
+    signature: '0'.repeat(64),
+    eventId: 'evt_bad_signature',
+    code: 'invalid_webhook_signature'
+  })
+
+  const malformedBody = '{'
+  await assertRejectedBeforeClaim({
+    rawBody: malformedBody,
+    signature: await hmac(enabledEnv.RAZORPAY_WEBHOOK_SECRET, malformedBody),
+    eventId: 'evt_bad_json',
+    code: 'invalid_webhook_payload'
+  })
+
+  const unsupportedPayload = JSON.stringify({
+    entity: 'event',
+    account_id: 'acc_test',
+    event: 'payment.pending',
+    contains: ['payment'],
+    payload: {},
+    created_at: 1700000000
+  })
+  await assertRejectedBeforeClaim({
+    rawBody: unsupportedPayload,
+    signature: await hmac(enabledEnv.RAZORPAY_WEBHOOK_SECRET, unsupportedPayload),
+    eventId: 'evt_unsupported',
+    code: 'invalid_webhook_payload'
+  })
 })
 
 test('secure order status returns the verified payment reference without customer PII', async () => {

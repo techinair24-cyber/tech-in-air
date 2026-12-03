@@ -9,5 +9,5 @@ Deno.serve((request) => runStoreFunction(
     env,
     service: service!
   }),
-  { bodyKind: 'raw', maxBytes: 256 * 1024 }
+  { bodyKind: 'raw', maxBytes: 256 * 1024, logClientErrorCodes: true }
 ))

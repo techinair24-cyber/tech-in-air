@@ -589,8 +589,8 @@ export async function paymentWebhookHandler({
   }
   const signature = request.headers.get('x-razorpay-signature') || ''
   const eventId = request.headers.get('x-razorpay-event-id') || ''
-  if (!eventId || eventId.length > 120) {
-    throw new StoreCheckoutError('invalid_webhook', 'The webhook event is invalid.', 400)
+  if (!eventId || eventId.length > 120 || eventId.trim() !== eventId) {
+    throw new StoreCheckoutError('invalid_webhook_event_id', 'The webhook event identifier is invalid.', 400)
   }
   const verified = await verifyRazorpayWebhookSignature({
     secret: env.RAZORPAY_WEBHOOK_SECRET,
@@ -603,7 +603,6 @@ export async function paymentWebhookHandler({
   const event = parseJsonObject(rawBody)
   if (
     !event ||
-    event.id !== eventId ||
     typeof event.event !== 'string' ||
     ![
       'payment.authorized',
@@ -614,7 +613,7 @@ export async function paymentWebhookHandler({
       'refund.failed'
     ].includes(event.event)
   ) {
-    throw new StoreCheckoutError('invalid_webhook', 'The webhook event is invalid.', 400)
+    throw new StoreCheckoutError('invalid_webhook_payload', 'The webhook payload is invalid.', 400)
   }
 
   const claim = await rpc(service, 'claim_store_webhook_event', {
@@ -639,6 +638,9 @@ export async function paymentWebhookHandler({
     let result = 'ignored'
     if (event.event === 'refund.processed' || event.event === 'refund.failed') {
       const refund = event.payload?.refund?.entity
+      if (!refund?.id) {
+        throw new StoreCheckoutError('invalid_webhook_refund', 'The refund event is invalid.', 400)
+      }
       result = await reconcileRefund({
         service,
         env,
@@ -647,7 +649,9 @@ export async function paymentWebhookHandler({
       })
     } else if (event.event === 'order.paid') {
       const order = event.payload?.order?.entity
-      if (!order?.id) throw new StoreCheckoutError('invalid_webhook', 'The order event is invalid.', 400)
+      if (!order?.id) {
+        throw new StoreCheckoutError('invalid_webhook_order', 'The order event is invalid.', 400)
+      }
       const providerOrder = await getRazorpayOrder({
         ...razorpayCredentials(env),
         orderId: order.id,
@@ -670,7 +674,7 @@ export async function paymentWebhookHandler({
     } else {
       const payment = event.payload?.payment?.entity
       if (!payment?.id || !payment?.order_id) {
-        throw new StoreCheckoutError('invalid_webhook', 'The payment event is invalid.', 400)
+        throw new StoreCheckoutError('invalid_webhook_payment', 'The payment event is invalid.', 400)
       }
       result = await reconcileWebhookPayment({
         service,
