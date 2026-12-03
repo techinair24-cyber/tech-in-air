@@ -1,13 +1,12 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
+import {
+  getCorsHeaders,
+  getStoreCheckoutAllowedOrigins,
+  isCorsOriginAllowed
+} from './cors.mjs'
 import { StoreCheckoutError, parseJsonObject } from './storeCheckoutCore.mjs'
 
-const allowedOrigins = new Set([
-  'https://tech-in-air.vercel.app',
-  'http://localhost:5173',
-  'http://127.0.0.1:5173',
-  'http://localhost:5174',
-  'http://127.0.0.1:5174'
-])
+const allowedOrigins = getStoreCheckoutAllowedOrigins(Deno.env.get('STORE_ALLOWED_ORIGINS'))
 
 const allowedHeaders = [
   'authorization',
@@ -25,7 +24,7 @@ function response(request: Request, body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
-      ...(origin ? { 'Access-Control-Allow-Origin': allowedOrigins.has(origin) ? origin : 'null' } : {}),
+      ...getCorsHeaders(origin || null, allowedOrigins),
       'Access-Control-Allow-Headers': allowedHeaders,
       'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
       'Access-Control-Max-Age': '86400',
@@ -69,10 +68,16 @@ export async function runStoreFunction(
     rawBody?: string,
     request: Request
   }) => Promise<unknown>,
-  { methods = ['POST'], bodyKind = 'json', maxBytes = 32 * 1024, needsDatabase = true } = {}
+  {
+    methods = ['POST'],
+    bodyKind = 'json',
+    maxBytes = 32 * 1024,
+    needsDatabase = true,
+    logClientErrorCodes = false
+  } = {}
 ) {
   const origin = request.headers.get('origin') || ''
-  if (origin && !allowedOrigins.has(origin)) {
+  if (!isCorsOriginAllowed(origin, allowedOrigins)) {
     return response(request, { error: 'Origin is not allowed.' }, 403)
   }
   if (request.method === 'OPTIONS') {
@@ -121,6 +126,9 @@ export async function runStoreFunction(
     return response(request, result, 200)
   } catch (error) {
     if (error instanceof StoreCheckoutError) {
+      if (logClientErrorCodes && error.status < 500) {
+        console.warn('Store webhook request rejected:', error.code)
+      }
       return response(request, { error: error.message, code: error.code }, error.status)
     }
     console.error('Store checkout request failed:', error?.code || error?.name || 'unknown')

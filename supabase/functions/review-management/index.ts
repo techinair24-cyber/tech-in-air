@@ -1,4 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
+import { getCorsHeaders, isCorsOriginAllowed, parseCorsAllowedOrigins } from '../_shared/cors.mjs'
 import {
   getNextReviewStatus,
   isReviewStatus,
@@ -15,12 +16,7 @@ import {
   verifyAdminRequest,
 } from './core.mjs'
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, apikey, x-client-info, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Cache-Control': 'no-store',
-}
+const allowedOrigins = parseCorsAllowedOrigins(Deno.env.get('REVIEW_ALLOWED_ORIGINS'))
 const bucketName = 'review-photos'
 const maxPhotoBytes = 5 * 1024 * 1024
 const maxPhotos = 5
@@ -43,13 +39,6 @@ type ReviewInput = {
 }
 
 type RequestBody = Record<string, unknown> & { action?: unknown }
-
-function jsonResponse(body: unknown, status = 200, additionalHeaders: Record<string, string> = {}) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, ...additionalHeaders, 'Content-Type': 'application/json' },
-  })
-}
 
 function stringValue(value: unknown) {
   return typeof value === 'string' ? value : ''
@@ -391,6 +380,18 @@ async function finishReviewSave(
 }
 
 Deno.serve(async (request) => {
+  const origin = request.headers.get('origin')
+  const corsHeaders = getCorsHeaders(origin, allowedOrigins)
+  const jsonResponse = (body: unknown, status = 200, additionalHeaders: Record<string, string> = {}) => (
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { ...corsHeaders, ...additionalHeaders, 'Content-Type': 'application/json' },
+    })
+  )
+
+  if (!isCorsOriginAllowed(origin, allowedOrigins)) {
+    return jsonResponse({ error: 'This origin is not allowed.', code: 'ORIGIN_NOT_ALLOWED' }, 403)
+  }
   if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
   if (request.method !== 'POST') return jsonResponse({ error: 'Method not allowed.' }, 405)
 

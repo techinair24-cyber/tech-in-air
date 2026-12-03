@@ -40,9 +40,12 @@ test('review fields are trimmed and validated', () => {
     reviewText: '  A sufficiently detailed review.  ',
   }), {
     customerName: 'Customer',
+    customerType: 'Student',
     collegeName: 'College',
     education: 'Engineering',
     projectName: 'Project',
+    companyName: null,
+    serviceName: null,
     rating: 5,
     reviewText: 'A sufficiently detailed review.',
   })
