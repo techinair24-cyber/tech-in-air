@@ -1,11 +1,12 @@
 import { priceStoreCheckoutItems } from '../../../src/lib/storeCheckoutPricing.mjs'
 
 export class StoreCheckoutError extends Error {
-  constructor(code, message, status = 400) {
+  constructor(code, message, status = 400, diagnostics = {}) {
     super(message)
     this.name = 'StoreCheckoutError'
     this.code = code
     this.status = status
+    this.diagnostics = diagnostics
   }
 }
 
@@ -256,15 +257,23 @@ function isRazorpayId(value, prefix) {
 }
 
 export function validateRazorpayOrder(order, expected) {
-  if (
-    !isRecord(order) ||
-    !isRazorpayId(order.id, 'order') ||
-    order.amount !== expected.amountPaise ||
-    order.currency !== 'INR' ||
-    order.receipt !== expected.receipt ||
-    !['created', 'attempted', 'paid'].includes(order.status)
-  ) {
-    throw new StoreCheckoutError('provider_order_mismatch', 'The payment order could not be verified.', 502)
+  const mismatches = []
+  if (!isRecord(order)) {
+    mismatches.push('response')
+  } else {
+    if (!isRazorpayId(order.id, 'order')) mismatches.push('id')
+    if (order.amount !== expected.amountPaise) mismatches.push('amount')
+    if (order.currency !== 'INR') mismatches.push('currency')
+    if (order.receipt !== expected.receipt) mismatches.push('receipt')
+    if (!['created', 'attempted', 'paid'].includes(order.status)) mismatches.push('status')
+  }
+  if (mismatches.length > 0) {
+    throw new StoreCheckoutError(
+      'provider_order_mismatch',
+      'The payment order could not be verified.',
+      502,
+      { stage: 'razorpay_order_validation', mismatches }
+    )
   }
   return order
 }
@@ -344,12 +353,20 @@ export async function razorpayRequest(path, {
   const data = parseProviderResponse(text)
   if (!response.ok || !data) {
     const knownClientError = response.status >= 400 && response.status < 500
+    const providerCode = data?.error?.code
     throw new StoreCheckoutError(
       knownClientError ? 'provider_rejected' : 'provider_ambiguous',
       knownClientError
         ? 'The payment provider rejected the order request.'
         : 'Payment order status is being reconciled.',
-      knownClientError ? 502 : 503
+      knownClientError ? 502 : 503,
+      {
+        stage: 'razorpay_api',
+        providerStatus: response.status,
+        ...(typeof providerCode === 'string' && /^[A-Z0-9_]{1,64}$/.test(providerCode)
+          ? { providerCode }
+          : {})
+      }
     )
   }
   return data

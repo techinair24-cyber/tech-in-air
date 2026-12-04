@@ -6,7 +6,9 @@ import {
   X,
   ShoppingCart,
   Heart,
-  Package
+  Package,
+  User,
+  LogOut
 } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import ThemeToggle from './ThemeToggle'
@@ -14,6 +16,7 @@ import { businessServices } from '../data/businessSolutions'
 import { getPublicMediaUrl, usePublishedPage, usePublishedServices } from '../lib/publicContent'
 import { getSafeInternalPath, getSiteSettings } from '../lib/pageContent.mjs'
 import { useStore } from '../context/StoreContext'
+import { useAuth } from '../context/AuthContext'
 
 const publicNavigationPaths = new Set([
   '/',
@@ -111,6 +114,7 @@ function StoreActions({ onNavigate }) {
 }
 
 export default function Navbar() {
+  const { user, signOut } = useAuth()
   const { content } = usePublishedPage('home')
   const { data: publishedServices } = usePublishedServices('business-solutions')
   const siteSettings = getSiteSettings(content)
@@ -357,6 +361,33 @@ export default function Navbar() {
           ))}
           <StoreActions />
 
+          {user ? (
+            <div className="flex shrink-0 items-center gap-1">
+              <Link
+                to="/account"
+                title="My Account"
+                aria-label="My Account"
+                className="grid h-10 w-10 place-items-center rounded-xl text-[var(--foreground)] hover:bg-blue-500/10 hover:text-blue-500"
+              >
+                <User size={20} aria-hidden="true" />
+              </Link>
+              <button
+                type="button"
+                title="Logout"
+                aria-label="Logout"
+                onClick={signOut}
+                className="grid h-10 w-10 place-items-center rounded-xl text-[var(--foreground)] hover:bg-red-500/10 hover:text-red-500"
+              >
+                <LogOut size={19} aria-hidden="true" />
+              </button>
+            </div>
+          ) : (
+            <div className="flex shrink-0 items-center gap-2">
+              <Link to="/login" className="whitespace-nowrap text-[14px] font-semibold text-[var(--foreground)]">Login</Link>
+              <Link to="/create-account" className="whitespace-nowrap rounded-xl border border-[var(--border)] px-3 py-2 text-[13px] font-semibold">Create Account</Link>
+            </div>
+          )}
+
           <Link
             to="/contact"
             className="primary-button !min-h-10 shrink-0 whitespace-nowrap px-4 py-2 text-[14px]"
@@ -444,6 +475,20 @@ export default function Navbar() {
                   </Link>
                 )
               ))}
+              {user ? (
+                <>
+                  <Link to="/account" onClick={() => setOpen(false)} className="py-3 text-[15px] font-semibold">My Account</Link>
+                  <Link to="/account/orders" onClick={() => setOpen(false)} className="py-3 text-[15px]">My Orders</Link>
+                  <Link to="/account/profile" onClick={() => setOpen(false)} className="py-3 text-[15px]">My Profile</Link>
+                  <button type="button" onClick={() => { signOut(); setOpen(false) }} className="py-3 text-left text-[15px] text-red-600">Logout</button>
+                </>
+              ) : (
+                <>
+                  <Link to="/login" onClick={() => setOpen(false)} className="py-3 text-[15px] font-semibold">Login</Link>
+                  <Link to="/create-account" onClick={() => setOpen(false)} className="py-3 text-[15px]">Create Account</Link>
+                  <Link to="/store/orders" onClick={() => setOpen(false)} className="py-3 text-[15px]">Track Order</Link>
+                </>
+              )}
               <Link to="/contact" onClick={() => setOpen(false)} className="primary-button mt-3 w-full">Let's Talk</Link>
             </div>
           </motion.div>

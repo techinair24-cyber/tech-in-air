@@ -2,3 +2,6 @@ project_id = "tech-in-air-main"
 
 [functions.store-payment-webhook]
 verify_jwt = false
+
+[functions.store-process-notifications]
+verify_jwt = true

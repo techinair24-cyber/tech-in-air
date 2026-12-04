@@ -32,6 +32,17 @@ import StoreWishlist from './pages/StoreWishlist'
 import StoreCheckout from './pages/StoreCheckout'
 import StoreOrderConfirmation from './pages/StoreOrderConfirmation'
 import StoreOrders from './pages/StoreOrders'
+import CreateAccount from './pages/CreateAccount'
+import Login from './pages/Login'
+import ForgotPassword from './pages/ForgotPassword'
+import ResetPassword from './pages/ResetPassword'
+import VerifyEmail from './pages/VerifyEmail'
+import CustomerDashboard from './pages/CustomerDashboard'
+import CustomerOrders from './pages/CustomerOrders'
+import CustomerProfile from './pages/CustomerProfile'
+import ClaimPreviousOrder from './pages/ClaimPreviousOrder'
+import CustomerReceipt from './pages/CustomerReceipt'
+import ProtectedRoute from './components/ProtectedRoute'
 
 export default function App() {
   const location = useLocation()
@@ -133,6 +144,17 @@ export default function App() {
                 path="/store/order/:orderNumber"
                 element={<StoreOrderConfirmation />}
               />
+              <Route path="/create-account" element={<CreateAccount />} />
+              <Route path="/login" element={<Login />} />
+              <Route path="/forgot-password" element={<ForgotPassword />} />
+              <Route path="/reset-password" element={<ResetPassword />} />
+              <Route path="/verify-email" element={<VerifyEmail />} />
+              <Route path="/account" element={<ProtectedRoute><CustomerDashboard /></ProtectedRoute>} />
+              <Route path="/account/profile" element={<ProtectedRoute><CustomerProfile /></ProtectedRoute>} />
+              <Route path="/account/orders" element={<ProtectedRoute><CustomerOrders /></ProtectedRoute>} />
+              <Route path="/account/orders/:orderNumber" element={<ProtectedRoute><CustomerOrders /></ProtectedRoute>} />
+              <Route path="/account/receipt/:orderNumber" element={<ProtectedRoute><CustomerReceipt /></ProtectedRoute>} />
+              <Route path="/account/claim-order" element={<ProtectedRoute><ClaimPreviousOrder /></ProtectedRoute>} />
 
               <Route path="/process" element={<ProcessPage />} />
               <Route path="/contact" element={<ContactPage />} />

@@ -30,6 +30,7 @@ import {
   loadRazorpayCheckoutScript,
   storeOrderAccessToken
 } from '../lib/storeCheckoutApi'
+import { useAuth } from '../context/AuthContext'
 
 const initialCustomer = {
   fullName: '',
@@ -215,6 +216,7 @@ function CheckoutOrderLine({ product, pricingItem }) {
 }
 
 export default function StoreCheckout() {
+  const { profile, isVerified } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
   const { cart, getCartProducts, removeFromCart } = useStore()
@@ -241,6 +243,17 @@ export default function StoreCheckout() {
   const paymentResponseReceived = useRef(false)
   const paymentOutcomeHint = useRef(null)
   const razorpayInstance = useRef(null)
+
+  useEffect(() => {
+    if (!isVerified || !profile) return
+    setCustomer((previous) => ({
+      ...previous,
+      fullName: previous.fullName || profile.fullName || '',
+      email: previous.email || profile.email || '',
+      phone: previous.phone || profile.mobilePhone || '',
+      whatsapp: previous.whatsapp || profile.mobilePhone || ''
+    }))
+  }, [isVerified, profile])
 
   const cartProducts = useMemo(
     () => getCartProducts(storeProducts),

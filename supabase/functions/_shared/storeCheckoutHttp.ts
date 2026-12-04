@@ -38,6 +38,7 @@ function response(request: Request, body: unknown, status = 200) {
 function readEnvironment() {
   return {
     SUPABASE_URL: Deno.env.get('SUPABASE_URL'),
+    SUPABASE_ANON_KEY: Deno.env.get('SUPABASE_ANON_KEY'),
     SUPABASE_SERVICE_ROLE_KEY: Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'),
     RAZORPAY_KEY_ID: Deno.env.get('RAZORPAY_KEY_ID'),
     RAZORPAY_KEY_SECRET: Deno.env.get('RAZORPAY_KEY_SECRET'),
@@ -59,6 +60,33 @@ function getServiceClient(env) {
   })
 }
 
+function logStoreCheckoutFailure(error: StoreCheckoutError) {
+  const diagnostics: Record<string, unknown> = error.diagnostics
+  const logEntry: Record<string, unknown> = {
+    event: 'store_checkout_failure',
+    code: /^[a-z][a-z0-9_]{0,63}$/.test(error.code) ? error.code : 'unknown',
+    status: error.status
+  }
+  if (typeof diagnostics.stage === 'string' && /^[a-z0-9_:-]{1,80}$/.test(diagnostics.stage)) {
+    logEntry.stage = diagnostics.stage
+  }
+  if (Number.isInteger(diagnostics.providerStatus)) {
+    logEntry.providerStatus = diagnostics.providerStatus
+  }
+  if (typeof diagnostics.providerCode === 'string' && /^[A-Z0-9_]{1,64}$/.test(diagnostics.providerCode)) {
+    logEntry.providerCode = diagnostics.providerCode
+  }
+  if (typeof diagnostics.databaseCode === 'string' && /^[A-Z0-9_]{1,16}$/.test(diagnostics.databaseCode)) {
+    logEntry.databaseCode = diagnostics.databaseCode
+  }
+  if (Array.isArray(diagnostics.mismatches)) {
+    logEntry.mismatches = diagnostics.mismatches.filter(
+      (field: unknown) => typeof field === 'string' && /^[a-z]{1,32}$/.test(field)
+    )
+  }
+  console.error(JSON.stringify(logEntry))
+}
+
 export async function runStoreFunction(
   request: Request,
   handler: (context: {
@@ -66,7 +94,8 @@ export async function runStoreFunction(
     service?: ReturnType<typeof createClient>,
     body?: Record<string, unknown>,
     rawBody?: string,
-    request: Request
+    request: Request,
+    authenticatedUser?: { id: string; email_confirmed_at?: string | null }
   }) => Promise<unknown>,
   {
     methods = ['POST'],
@@ -93,7 +122,8 @@ export async function runStoreFunction(
     service?: ReturnType<typeof createClient>,
     body?: Record<string, unknown>,
     rawBody?: string,
-    request: Request
+    request: Request,
+    authenticatedUser?: { id: string; email_confirmed_at?: string | null }
   } = { env, request }
   if (needsDatabase) {
     try {
@@ -122,16 +152,41 @@ export async function runStoreFunction(
         }
       }
     }
+    const authorization = request.headers.get('authorization') || ''
+    if (env.SUPABASE_URL && env.SUPABASE_ANON_KEY && authorization.startsWith('Bearer ')) {
+      try {
+        const token = authorization.slice('Bearer '.length)
+        const authClient = createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY, {
+          auth: { autoRefreshToken: false, persistSession: false }
+        })
+        const { data: authData } = await authClient.auth.getUser(token)
+        if (authData?.user?.id) {
+          context.authenticatedUser = {
+            id: authData.user.id,
+            email_confirmed_at: authData.user.email_confirmed_at
+          }
+        }
+      } catch {
+        context.authenticatedUser = undefined
+      }
+    }
     const result = await handler(context)
     return response(request, result, 200)
   } catch (error) {
     if (error instanceof StoreCheckoutError) {
+      if (error.status >= 500) logStoreCheckoutFailure(error)
       if (logClientErrorCodes && error.status < 500) {
         console.warn('Store webhook request rejected:', error.code)
       }
       return response(request, { error: error.message, code: error.code }, error.status)
     }
-    console.error('Store checkout request failed:', error?.code || error?.name || 'unknown')
+    const errorType = error instanceof Error && ['Error', 'TypeError', 'RangeError', 'SyntaxError', 'TimeoutError'].includes(error.name)
+      ? error.name
+      : 'unknown'
+    console.error(JSON.stringify({
+      event: 'store_checkout_unexpected_failure',
+      errorType
+    }))
     return response(request, { error: 'Checkout is temporarily unavailable.' }, 503)
   }
 }

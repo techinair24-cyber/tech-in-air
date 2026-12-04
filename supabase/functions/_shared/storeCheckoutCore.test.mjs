@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import {
   createRazorpayOrder,
   getStorePaymentReadiness,
+  razorpayRequest,
   StoreCheckoutError,
   validateRazorpayOrder,
   validateRazorpayPayment,
@@ -278,6 +279,27 @@ test('validates refund provider identity, amount and state', () => {
   )
 })
 
+test('Razorpay order diagnostics contain field names but no response values', () => {
+  assert.throws(
+    () => validateRazorpayOrder({
+      id: 'invalid-order-id',
+      amount: 9900,
+      currency: 'INR',
+      receipt: 'sensitive-receipt',
+      status: 'created'
+    }, { amountPaise: 10000, receipt: 'expected-receipt' }),
+    (error) => {
+      assert.equal(error.status, 502)
+      assert.deepEqual(error.diagnostics, {
+        stage: 'razorpay_order_validation',
+        mismatches: ['id', 'amount', 'receipt']
+      })
+      assert.equal(JSON.stringify(error.diagnostics).includes('sensitive-receipt'), false)
+      return true
+    }
+  )
+})
+
 test('creates INR Razorpay orders from backend amounts and never retries ambiguous responses', async () => {
   let calls = 0
   const order = await createRazorpayOrder({
@@ -322,4 +344,31 @@ test('creates INR Razorpay orders from backend amounts and never retries ambiguo
     (error) => error instanceof TypeError
   )
   assert.equal(calls, 1)
+})
+
+test('Razorpay rejection diagnostics expose only safe status and provider code', async () => {
+  await assert.rejects(
+    () => razorpayRequest('/orders', {
+      keyId: 'rzp_test_id',
+      keySecret: 'mock-only',
+      method: 'POST',
+      body: { amount: 9900, currency: 'INR' },
+      fetchImpl: async () => new Response(JSON.stringify({
+        error: {
+          code: 'BAD_REQUEST_ERROR',
+          description: 'Sensitive provider response text'
+        }
+      }), { status: 401 })
+    }),
+    (error) => {
+      assert.equal(error.status, 502)
+      assert.deepEqual(error.diagnostics, {
+        stage: 'razorpay_api',
+        providerStatus: 401,
+        providerCode: 'BAD_REQUEST_ERROR'
+      })
+      assert.equal(JSON.stringify(error.diagnostics).includes('Sensitive'), false)
+      return true
+    }
+  )
 })

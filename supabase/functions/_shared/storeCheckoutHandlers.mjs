@@ -44,7 +44,18 @@ function requireSecretToken(request, header) {
 async function rpc(service, name, args) {
   const { data, error } = await service.rpc(name, args)
   if (error) {
-    throw new StoreCheckoutError('database_unavailable', 'Checkout is temporarily unavailable.', 503)
+    const databaseCode = typeof error.code === 'string' && /^[A-Z0-9_]{1,16}$/.test(error.code)
+      ? error.code
+      : undefined
+    throw new StoreCheckoutError(
+      'database_unavailable',
+      'Checkout is temporarily unavailable.',
+      503,
+      {
+        stage: `database_rpc:${name}`,
+        ...(databaseCode ? { databaseCode } : {})
+      }
+    )
   }
   return data
 }
@@ -159,6 +170,7 @@ export async function createOrderHandler({
   body,
   env,
   service,
+  authenticatedUser,
   fetchImpl = fetch
 }) {
   requirePaymentReadiness(env)
@@ -200,6 +212,28 @@ export async function createOrderHandler({
   })
   if (!isRecord(orderData) || typeof orderData.orderNumber !== 'string') {
     throw new StoreCheckoutError('database_unavailable', 'Checkout is temporarily unavailable.', 503)
+  }
+
+  if (
+    authenticatedUser?.id &&
+    typeof authenticatedUser.email_confirmed_at === 'string'
+  ) {
+    const { error: linkError } = await service.rpc(
+      'link_store_order_to_verified_customer_service',
+      {
+        p_order_number: orderData.orderNumber,
+        p_customer_id: authenticatedUser.id
+      }
+    )
+    if (linkError &&
+        !['PGRST202', '42883'].includes(linkError.code)) {
+      throw new StoreCheckoutError(
+        'database_unavailable',
+        'Checkout is temporarily unavailable.',
+        503,
+        { stage: 'database_rpc:link_store_order_to_verified_customer_service' }
+      )
+    }
   }
 
   if (!orderData.created) {
