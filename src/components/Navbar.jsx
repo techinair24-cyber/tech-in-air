@@ -10,7 +10,7 @@ import {
   User,
   LogOut
 } from 'lucide-react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import ThemeToggle from './ThemeToggle'
 import { businessServices } from '../data/businessSolutions'
 import { getPublicMediaUrl, usePublishedPage, usePublishedServices } from '../lib/publicContent'
@@ -114,7 +114,7 @@ function StoreActions({ onNavigate }) {
 }
 
 export default function Navbar() {
-  const { user, signOut } = useAuth()
+  const { isCustomer, loading, signOut } = useAuth()
   const { content } = usePublishedPage('home')
   const { data: publishedServices } = usePublishedServices('business-solutions')
   const siteSettings = getSiteSettings(content)
@@ -124,7 +124,25 @@ export default function Navbar() {
   const [scrolled, setScrolled] = useState(false)
   const [solutionsOpen, setSolutionsOpen] = useState(false)
   const [mobileSolutionsOpen, setMobileSolutionsOpen] = useState(false)
+  const [logoutError, setLogoutError] = useState('')
   const location = useLocation()
+  const navigate = useNavigate()
+
+  async function handleSignOut() {
+    setLogoutError('')
+    try {
+      const error = await signOut()
+      if (error) {
+        setLogoutError('Logout failed. Please try again.')
+        return
+      }
+    } catch {
+      setLogoutError('Logout failed. Please try again.')
+      return
+    }
+    setOpen(false)
+    navigate('/login', { replace: true })
+  }
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 20)
@@ -361,7 +379,7 @@ export default function Navbar() {
           ))}
           <StoreActions />
 
-          {user ? (
+          {loading ? null : isCustomer ? (
             <div className="flex shrink-0 items-center gap-1">
               <Link
                 to="/account"
@@ -375,7 +393,7 @@ export default function Navbar() {
                 type="button"
                 title="Logout"
                 aria-label="Logout"
-                onClick={signOut}
+                onClick={handleSignOut}
                 className="grid h-10 w-10 place-items-center rounded-xl text-[var(--foreground)] hover:bg-red-500/10 hover:text-red-500"
               >
                 <LogOut size={19} aria-hidden="true" />
@@ -387,6 +405,8 @@ export default function Navbar() {
               <Link to="/create-account" className="whitespace-nowrap rounded-xl border border-[var(--border)] px-3 py-2 text-[13px] font-semibold">Create Account</Link>
             </div>
           )}
+
+          {logoutError && <p role="alert" className="text-xs text-red-600">{logoutError}</p>}
 
           <Link
             to="/contact"
@@ -475,12 +495,14 @@ export default function Navbar() {
                   </Link>
                 )
               ))}
-              {user ? (
+              {loading ? (
+                <p className="py-3 text-sm text-[var(--muted)]" role="status">Checking account…</p>
+              ) : isCustomer ? (
                 <>
                   <Link to="/account" onClick={() => setOpen(false)} className="py-3 text-[15px] font-semibold">My Account</Link>
                   <Link to="/account/orders" onClick={() => setOpen(false)} className="py-3 text-[15px]">My Orders</Link>
                   <Link to="/account/profile" onClick={() => setOpen(false)} className="py-3 text-[15px]">My Profile</Link>
-                  <button type="button" onClick={() => { signOut(); setOpen(false) }} className="py-3 text-left text-[15px] text-red-600">Logout</button>
+                  <button type="button" onClick={handleSignOut} className="py-3 text-left text-[15px] text-red-600">Logout</button>
                 </>
               ) : (
                 <>
@@ -489,6 +511,7 @@ export default function Navbar() {
                   <Link to="/store/orders" onClick={() => setOpen(false)} className="py-3 text-[15px]">Track Order</Link>
                 </>
               )}
+              {logoutError && <p role="alert" className="py-2 text-sm text-red-600">{logoutError}</p>}
               <Link to="/contact" onClick={() => setOpen(false)} className="primary-button mt-3 w-full">Let's Talk</Link>
             </div>
           </motion.div>

@@ -2,12 +2,30 @@ import { isSupabaseConfigured, supabase } from './supabase'
 import { getAuthRedirectUrl } from './authRedirects.mjs'
 
 function unavailable() {
-  return { data: null, error: new Error('Customer accounts are not configured.') }
+  const error = new Error('Customer accounts are not configured.')
+  error.code = 'CUSTOMER_SUPABASE_NOT_CONFIGURED'
+  return { data: null, error }
+}
+
+function logRpcFailure(name, error) {
+  const rpc = typeof name === 'string' && /^[a-z_]{1,64}$/.test(name)
+    ? name
+    : 'unknown'
+  const code = typeof error?.code === 'string' && /^[A-Z0-9_]{1,32}$/.test(error.code)
+    ? error.code
+    : 'unknown'
+  console.error(JSON.stringify({ event: 'customer_rpc_failed', rpc, code }))
 }
 
 export async function rpcCustomer(name, args = {}) {
-  if (!isSupabaseConfigured || !supabase) return unavailable()
-  return supabase.rpc(name, args)
+  if (!isSupabaseConfigured || !supabase) {
+    const result = unavailable()
+    logRpcFailure(name, result.error)
+    return result
+  }
+  const result = await supabase.rpc(name, args)
+  if (result.error) logRpcFailure(name, result.error)
+  return result
 }
 
 export async function signInWithPassword(email, password) {

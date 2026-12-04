@@ -147,7 +147,8 @@ BEGIN
   VALUES (v_uid, v_name, nullif(btrim(coalesce(p_mobile_phone, '')), ''))
   ON CONFLICT (id) DO UPDATE
   SET full_name = CASE
-        WHEN public.customer_profiles.full_name IS NULL THEN EXCLUDED.full_name
+        WHEN public.customer_profiles.full_name = 'Customer'
+          AND EXCLUDED.full_name <> 'Customer' THEN EXCLUDED.full_name
         ELSE public.customer_profiles.full_name
       END,
       mobile_phone = COALESCE(EXCLUDED.mobile_phone, public.customer_profiles.mobile_phone);

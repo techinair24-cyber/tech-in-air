@@ -1,11 +1,14 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext'
 import { signInWithPassword, signInWithGoogle } from '../lib/customerApi'
 
 export default function Login() {
+  const { isConfigured } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
-  const googleEnabled = import.meta.env.VITE_SUPABASE_GOOGLE_AUTH_ENABLED === 'true'
+  const googleEnabled = isConfigured &&
+    import.meta.env.VITE_SUPABASE_GOOGLE_AUTH_ENABLED === 'true'
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)

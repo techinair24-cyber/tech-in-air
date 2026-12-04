@@ -1,36 +1,73 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
+import { rpcCustomer } from '../lib/customerApi'
+import { isAuthenticatedCustomer } from '../lib/customerAuth.mjs'
 
 const AuthContext = createContext(null)
 
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(null)
   const [profile, setProfile] = useState(null)
+  const [profileLoadError, setProfileLoadError] = useState(false)
   const [loading, setLoading] = useState(true)
+  const profileRequestId = useRef(0)
 
-  async function loadProfile(currentSession = session) {
-    if (!supabase || !currentSession?.user) {
+  async function loadCustomerProfile(currentSession, requestId) {
+    const currentUser = currentSession?.user
+    if (!supabase || !currentUser ||
+        currentUser.app_metadata?.role === 'admin' ||
+        !currentUser.email_confirmed_at) {
       setProfile(null)
       return null
     }
-    const { data, error } = await supabase.rpc('get_customer_profile')
-    if (!error && data) {
-      setProfile(data)
-      return data
+
+    const { data: existingProfile, error: profileError } =
+      await rpcCustomer('get_customer_profile')
+    if (requestId !== profileRequestId.current) return null
+    if (profileError) {
+      setProfile(null)
+      setProfileLoadError(true)
+      return null
     }
-    if (!error && !data) {
-      const metadata = currentSession.user.user_metadata || {}
-      const { data: ensured } = await supabase.rpc('ensure_customer_profile', {
-        p_full_name: metadata.full_name || 'Customer',
-        p_mobile_phone: metadata.mobile_phone || null
-      })
-      if (ensured) {
-        setProfile(ensured)
-        return ensured
+
+    const metadata = currentUser.user_metadata || {}
+    const metadataName = [metadata.full_name, metadata.name]
+      .find((name) => typeof name === 'string' && name.trim())
+      ?.trim()
+    let customerProfile = existingProfile
+    if (!customerProfile ||
+        (customerProfile.fullName === 'Customer' && metadataName)) {
+      const { data: ensuredProfile, error: ensureError } = await rpcCustomer(
+        'ensure_customer_profile',
+        {
+          p_full_name: metadataName || customerProfile?.fullName || 'Customer',
+          p_mobile_phone: metadata.mobile_phone || null
+        }
+      )
+      if (requestId !== profileRequestId.current) return null
+      if (ensureError) {
+        setProfile(null)
+        setProfileLoadError(true)
+        return null
       }
+      customerProfile = ensuredProfile
     }
-    setProfile(null)
-    return null
+
+    if (!customerProfile || customerProfile.id !== currentUser.id) {
+      setProfile(null)
+      setProfileLoadError(true)
+      return null
+    }
+
+    setProfileLoadError(false)
+    setProfile(customerProfile)
+    return customerProfile
+  }
+
+  async function refreshProfile() {
+    const requestId = ++profileRequestId.current
+    setProfileLoadError(false)
+    return loadCustomerProfile(session, requestId)
   }
 
   useEffect(() => {
@@ -40,49 +77,56 @@ export function AuthProvider({ children }) {
     }
 
     let active = true
-    supabase.auth.getSession().then(({ data, error }) => {
-      if (!active) return
-      if (error) setSession(null)
-      else setSession(data.session)
-      setLoading(false)
-    })
-
     const { data: subscription } = supabase.auth.onAuthStateChange(
       (_event, nextSession) => {
         if (!active) return
+        const requestId = ++profileRequestId.current
         setSession(nextSession)
         setProfile(null)
-        if (nextSession?.user) {
-          window.setTimeout(() => {
-            if (active) void loadProfile(nextSession)
-          }, 0)
+        setProfileLoadError(false)
+        if (!nextSession?.user) {
+          setLoading(false)
+          return
         }
+        setLoading(true)
+        window.setTimeout(() => {
+          if (!active || requestId !== profileRequestId.current) return
+          void loadCustomerProfile(nextSession, requestId).finally(() => {
+            if (active && requestId === profileRequestId.current) setLoading(false)
+          })
+        }, 0)
       }
     )
 
     return () => {
       active = false
+      profileRequestId.current += 1
       subscription.subscription.unsubscribe()
     }
   }, [])
 
   async function signOut() {
-    if (!supabase) return
-    await supabase.auth.signOut()
+    if (!supabase) return null
+    const { error } = await supabase.auth.signOut({ scope: 'local' })
+    if (error) return error
     setSession(null)
     setProfile(null)
+    setProfileLoadError(false)
+    return null
   }
 
   const value = useMemo(() => ({
     session,
     user: session?.user || null,
     profile,
+    profileLoadError,
     loading,
     isConfigured: isSupabaseConfigured,
     isVerified: Boolean(session?.user?.email_confirmed_at),
-    refreshProfile: loadProfile,
+    isCustomer: isAuthenticatedCustomer(session?.user, profile),
+    refreshProfile,
     signOut
-  }), [session, profile, loading])
+  }), [session, profile, profileLoadError, loading])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

@@ -15,6 +15,11 @@ test('Customer Account V2 migration declares Store dependencies and RLS', async 
   assert.match(sql, /CREATE POLICY customer_profiles_self/)
 })
 
+test('Customer Account V2 profile initialization repairs placeholder names', async () => {
+  const sql = await readFile(migrationPath, 'utf8')
+  assert.match(sql, /public\.customer_profiles\.full_name = 'Customer'[\s\S]*?EXCLUDED\.full_name <> 'Customer'[\s\S]*?THEN EXCLUDED\.full_name/)
+})
+
 test('Customer Account V2 claim and ownership operations are concurrency-safe', async () => {
   const sql = await readFile(migrationPath, 'utf8')
   assert.match(sql, /INSERT INTO public\.store_customer_ownership[\s\S]*?ON CONFLICT \(order_id\) DO NOTHING/)
