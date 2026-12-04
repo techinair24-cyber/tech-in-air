@@ -444,7 +444,7 @@ BEGIN
       )
     ),
     'recentOrders', (
-      SELECT coalesce(jsonb_agg(row_to_json(r) ORDER BY r.created_at DESC), '[]'::jsonb)
+      SELECT coalesce(jsonb_agg(row_to_json(r) ORDER BY r."createdAt" DESC), '[]'::jsonb)
       FROM (
         SELECT x.order_number AS "orderNumber", x.created_at AS "createdAt",
                x.payment_status AS "paymentStatus", x.order_status AS "orderStatus",
@@ -498,7 +498,7 @@ BEGIN
     'page', v_page,
     'pageSize', v_size,
     'orders', coalesce((
-      SELECT jsonb_agg(row_to_json(r) ORDER BY r.created_at DESC)
+      SELECT jsonb_agg(row_to_json(r) ORDER BY r."createdAt" DESC)
       FROM (
         SELECT x.order_number AS "orderNumber", x.created_at AS "createdAt",
                x.payment_status AS "paymentStatus", x.order_status AS "orderStatus",

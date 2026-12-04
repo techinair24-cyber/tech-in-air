@@ -20,6 +20,14 @@ test('Customer Account V2 profile initialization repairs placeholder names', asy
   assert.match(sql, /public\.customer_profiles\.full_name = 'Customer'[\s\S]*?EXCLUDED\.full_name <> 'Customer'[\s\S]*?THEN EXCLUDED\.full_name/)
 })
 
+test('Customer V2 order RPCs sort JSON rows by the quoted createdAt alias', async () => {
+  const sql = await readFile(migrationPath, 'utf8')
+  const orderings = sql.match(/row_to_json\(r\) ORDER BY r\."createdAt" DESC/g) || []
+
+  assert.equal(orderings.length, 2)
+  assert.doesNotMatch(sql, /row_to_json\(r\) ORDER BY r\.created_at DESC/)
+})
+
 test('Customer Account V2 claim and ownership operations are concurrency-safe', async () => {
   const sql = await readFile(migrationPath, 'utf8')
   assert.match(sql, /INSERT INTO public\.store_customer_ownership[\s\S]*?ON CONFLICT \(order_id\) DO NOTHING/)

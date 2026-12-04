@@ -2,6 +2,7 @@
 import { useEffect } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Routes, Route, useLocation } from 'react-router-dom'
+import { getPageAnchorFromHash } from './lib/authUrlFragment.mjs'
 import Navbar from './components/Navbar'
 import Footer from './components/Footer'
 import Home from './pages/Home'
@@ -48,14 +49,15 @@ export default function App() {
   const location = useLocation()
 
   useEffect(() => {
-    if (location.hash) {
+    const anchor = getPageAnchorFromHash(location.hash)
+    if (anchor) {
       window.requestAnimationFrame(() => {
-        document.querySelector(location.hash)?.scrollIntoView({
+        document.getElementById(anchor)?.scrollIntoView({
           behavior: 'smooth',
           block: 'start'
         })
       })
-    } else {
+    } else if (!location.hash) {
       window.scrollTo({
         top: 0,
         left: 0,
