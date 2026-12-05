@@ -13,6 +13,11 @@ const authFragmentParameters = [
   'error_description'
 ]
 
+const authCallbackParameters = new Set([
+  ...authFragmentParameters,
+  'token_hash'
+])
+
 export function getPageAnchorFromHash(hash) {
   if (typeof hash !== 'string' || !hash.startsWith('#') || hash.length === 1) {
     return null
@@ -29,4 +34,32 @@ export function getPageAnchorFromHash(hash) {
   } catch {
     return null
   }
+}
+
+function hasAuthParameters(value) {
+  const parameters = new URLSearchParams(value)
+  return [...parameters.keys()].some((parameter) =>
+    authCallbackParameters.has(parameter)
+  )
+}
+
+export function cleanAuthCallbackUrl(value) {
+  const url = new URL(value)
+  let changed = false
+
+  for (const parameter of [...url.searchParams.keys()]) {
+    if (authCallbackParameters.has(parameter)) {
+      url.searchParams.delete(parameter)
+      changed = true
+    }
+  }
+
+  if (url.hash && hasAuthParameters(url.hash.slice(1))) {
+    url.hash = ''
+    changed = true
+  }
+
+  return changed
+    ? `${url.pathname}${url.search}${url.hash}`
+    : null
 }

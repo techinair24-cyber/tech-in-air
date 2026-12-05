@@ -33,7 +33,15 @@ export async function signInWithPassword(email, password) {
   return supabase.auth.signInWithPassword({ email: email.trim(), password })
 }
 
-export async function signUpCustomer({ fullName, email, phone, password, whatsappConsent }) {
+export async function signUpCustomer({
+  fullName,
+  email,
+  phone,
+  password,
+  whatsappConsent = false,
+  termsAccepted,
+  privacyAccepted
+}) {
   if (!supabase) return unavailable()
   return supabase.auth.signUp({
     email: email.trim(),
@@ -42,7 +50,9 @@ export async function signUpCustomer({ fullName, email, phone, password, whatsap
       data: {
         full_name: fullName.trim(),
         mobile_phone: phone.trim(),
-        whatsapp_notification_consent: whatsappConsent
+        whatsapp_notification_consent: whatsappConsent,
+        customer_terms_accepted: termsAccepted === true,
+        customer_privacy_accepted: privacyAccepted === true
       },
       emailRedirectTo: getAuthRedirectUrl('/verify-email', window.location.origin)
     }
@@ -75,6 +85,16 @@ export async function updateEmail(email) {
   return supabase.auth.updateUser({
     email: email.trim(),
     options: { emailRedirectTo: getAuthRedirectUrl('/verify-email', window.location.origin) }
+  })
+}
+
+export async function updateCustomerConsent() {
+  if (!supabase) return unavailable()
+  return supabase.auth.updateUser({
+    data: {
+      customer_terms_accepted: true,
+      customer_privacy_accepted: true
+    }
   })
 }
 

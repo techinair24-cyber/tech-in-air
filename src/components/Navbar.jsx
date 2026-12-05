@@ -401,6 +401,14 @@ export default function Navbar() {
             </div>
           ) : (
             <div className="flex shrink-0 items-center gap-2">
+              <Link
+                to="/login"
+                title="My Account"
+                aria-label="My Account"
+                className="grid h-10 w-10 place-items-center rounded-xl text-[var(--foreground)] hover:bg-blue-500/10 hover:text-blue-500"
+              >
+                <User size={20} aria-hidden="true" />
+              </Link>
               <Link to="/login" className="whitespace-nowrap text-[14px] font-semibold text-[var(--foreground)]">Login</Link>
               <Link to="/create-account" className="whitespace-nowrap rounded-xl border border-[var(--border)] px-3 py-2 text-[13px] font-semibold">Create Account</Link>
             </div>
@@ -506,6 +514,7 @@ export default function Navbar() {
                 </>
               ) : (
                 <>
+                  <Link to="/login" onClick={() => setOpen(false)} className="py-3 text-[15px] font-semibold">My Account</Link>
                   <Link to="/login" onClick={() => setOpen(false)} className="py-3 text-[15px] font-semibold">Login</Link>
                   <Link to="/create-account" onClick={() => setOpen(false)} className="py-3 text-[15px]">Create Account</Link>
                   <Link to="/store/orders" onClick={() => setOpen(false)} className="py-3 text-[15px]">Track Order</Link>

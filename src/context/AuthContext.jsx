@@ -1,7 +1,11 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import { rpcCustomer } from '../lib/customerApi'
-import { isAuthenticatedCustomer } from '../lib/customerAuth.mjs'
+import {
+  isAuthenticatedCustomer,
+  requiresGoogleCustomerSetup
+} from '../lib/customerAuth.mjs'
+import { cleanAuthCallbackUrl } from '../lib/authUrlFragment.mjs'
 
 const AuthContext = createContext(null)
 
@@ -21,53 +25,70 @@ export function AuthProvider({ children }) {
       return null
     }
 
-    const { data: existingProfile, error: profileError } =
-      await rpcCustomer('get_customer_profile')
-    if (requestId !== profileRequestId.current) return null
-    if (profileError) {
-      setProfile(null)
-      setProfileLoadError(true)
-      return null
-    }
-
-    const metadata = currentUser.user_metadata || {}
-    const metadataName = [metadata.full_name, metadata.name]
-      .find((name) => typeof name === 'string' && name.trim())
-      ?.trim()
-    let customerProfile = existingProfile
-    if (!customerProfile ||
-        (customerProfile.fullName === 'Customer' && metadataName)) {
-      const { data: ensuredProfile, error: ensureError } = await rpcCustomer(
-        'ensure_customer_profile',
-        {
-          p_full_name: metadataName || customerProfile?.fullName || 'Customer',
-          p_mobile_phone: metadata.mobile_phone || null
-        }
-      )
+    try {
+      const { data: existingProfile, error: profileError } =
+        await rpcCustomer('get_customer_profile')
       if (requestId !== profileRequestId.current) return null
-      if (ensureError) {
+      if (profileError) {
         setProfile(null)
         setProfileLoadError(true)
         return null
       }
-      customerProfile = ensuredProfile
-    }
 
-    if (!customerProfile || customerProfile.id !== currentUser.id) {
+      const metadata = currentUser.user_metadata || {}
+      const metadataName = [metadata.full_name, metadata.name]
+        .find((name) => typeof name === 'string' && name.trim())
+        ?.trim()
+      let customerProfile = existingProfile
+      if (!customerProfile ||
+          (customerProfile.fullName === 'Customer' && metadataName)) {
+        const { data: ensuredProfile, error: ensureError } = await rpcCustomer(
+          'ensure_customer_profile',
+          {
+            p_full_name: metadataName || customerProfile?.fullName || 'Customer',
+            p_mobile_phone: metadata.mobile_phone || null
+          }
+        )
+        if (requestId !== profileRequestId.current) return null
+        if (ensureError) {
+          setProfile(null)
+          setProfileLoadError(true)
+          return null
+        }
+        customerProfile = ensuredProfile
+      }
+
+      if (!customerProfile || customerProfile.id !== currentUser.id) {
+        setProfile(null)
+        setProfileLoadError(true)
+        return null
+      }
+
+      setProfileLoadError(false)
+      setProfile(customerProfile)
+      return customerProfile
+    } catch {
+      if (requestId !== profileRequestId.current) return null
       setProfile(null)
       setProfileLoadError(true)
       return null
     }
-
-    setProfileLoadError(false)
-    setProfile(customerProfile)
-    return customerProfile
   }
 
   async function refreshProfile() {
     const requestId = ++profileRequestId.current
     setProfileLoadError(false)
     return loadCustomerProfile(session, requestId)
+  }
+
+  async function refreshSession() {
+    if (!supabase) {
+      return { data: null, error: new Error('Customer accounts are not configured.') }
+    }
+    const { data, error } = await supabase.auth.getSession()
+    if (error) return { data: null, error }
+    setSession(data.session)
+    return { data: data.session, error: null }
   }
 
   useEffect(() => {
@@ -80,6 +101,10 @@ export function AuthProvider({ children }) {
     const { data: subscription } = supabase.auth.onAuthStateChange(
       (_event, nextSession) => {
         if (!active) return
+        const cleanedUrl = cleanAuthCallbackUrl(window.location.href)
+        if (cleanedUrl) {
+          window.history.replaceState(window.history.state, '', cleanedUrl)
+        }
         const requestId = ++profileRequestId.current
         setSession(nextSession)
         setProfile(null)
@@ -124,7 +149,9 @@ export function AuthProvider({ children }) {
     isConfigured: isSupabaseConfigured,
     isVerified: Boolean(session?.user?.email_confirmed_at),
     isCustomer: isAuthenticatedCustomer(session?.user, profile),
+    requiresCustomerSetup: requiresGoogleCustomerSetup(session?.user, profile),
     refreshProfile,
+    refreshSession,
     signOut
   }), [session, profile, profileLoadError, loading])
 

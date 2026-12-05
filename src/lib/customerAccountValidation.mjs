@@ -24,3 +24,23 @@ export function validateCustomerRegistration(values, consent) {
   }
   return null
 }
+
+export function isGoogleAuthEnabled(value) {
+  return value === 'true'
+}
+
+export function validateCustomerProfileSetup(values, consent) {
+  if (typeof values?.fullName !== 'string' ||
+      values.fullName.trim().length < 2 ||
+      values.fullName.trim().length > 120) {
+    return 'Enter your full name.'
+  }
+  if (typeof values?.phone !== 'string' ||
+      !/^\+[1-9]\d{7,14}$/.test(values.phone.trim())) {
+    return 'Enter a mobile number with country code.'
+  }
+  if (!consent?.terms || !consent?.privacy) {
+    return 'Accept the Terms and Privacy Policy to continue.'
+  }
+  return null
+}

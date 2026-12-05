@@ -19,6 +19,8 @@ export default function CustomerDashboard() {
       } else {
         setDashboard(data)
       }
+    }).catch(() => {
+      if (active) setError('Your dashboard could not be loaded. Please try again later.')
     }).finally(() => {
       if (active) setLoading(false)
     })

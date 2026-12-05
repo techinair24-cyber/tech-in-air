@@ -41,6 +41,11 @@ Google sign-in is intentionally disabled unless this frontend variable is exactl
 
 Google also requires Supabase provider credentials, authorized redirect URLs and the
 Google OAuth consent screen. Those external values are not represented in this repository.
+When Google sign-in is enabled, verified Google users must complete a valid customer
+name, mobile number, Terms acceptance and Privacy Policy acceptance before customer
+account routes are available. Policy acceptance is stored in the signed-in user's
+Supabase Auth user metadata; customer profile and order data continue to use the
+existing authenticated RPCs and ownership checks.
 
 ## Required frontend variables
 

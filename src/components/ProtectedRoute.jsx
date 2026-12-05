@@ -2,7 +2,14 @@ import { Link, Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 
 export default function ProtectedRoute({ children, requireVerified = true }) {
-  const { loading, user, isVerified, isCustomer, profileLoadError } = useAuth()
+  const {
+    loading,
+    user,
+    isVerified,
+    isCustomer,
+    requiresCustomerSetup,
+    profileLoadError
+  } = useAuth()
   const location = useLocation()
 
   if (loading) {
@@ -33,6 +40,9 @@ export default function ProtectedRoute({ children, requireVerified = true }) {
   }
   if (!isCustomer) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  }
+  if (requiresCustomerSetup) {
+    return <Navigate to="/create-account" replace state={{ from: location.pathname }} />
   }
   return children
 }
