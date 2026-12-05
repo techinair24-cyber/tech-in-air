@@ -30,3 +30,13 @@ export function requiresGoogleCustomerSetup(user, profile) {
     metadata.customer_terms_accepted !== true ||
     metadata.customer_privacy_accepted !== true
 }
+
+export function getCustomerRouteStatus(auth, requireVerified = true) {
+  if (auth.loading) return 'loading'
+  if (!auth.user || auth.user.app_metadata?.role === 'admin') return 'login'
+  if (requireVerified && !auth.isVerified) return 'verify'
+  if (auth.profileLoadError) return 'profile-error'
+  if (!auth.isCustomer) return 'login'
+  if (auth.requiresCustomerSetup) return 'setup'
+  return 'allowed'
+}

@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   isAuthenticatedCustomer,
+  getCustomerRouteStatus,
   isGoogleOAuthUser,
   requiresGoogleCustomerSetup
 } from './customerAuth.mjs'
@@ -56,4 +57,47 @@ test('Google customers must complete required profile fields and policy consent'
     ...googleUser,
     app_metadata: { provider: 'email' }
   }, completeProfile), false)
+})
+
+test('protected account routing waits for session restoration before choosing a destination', () => {
+  assert.equal(getCustomerRouteStatus({
+    loading: true,
+    user: null,
+    isVerified: false,
+    isCustomer: false,
+    profileLoadError: false,
+    requiresCustomerSetup: false
+  }), 'loading')
+  assert.equal(getCustomerRouteStatus({
+    loading: false,
+    user: null,
+    isVerified: false,
+    isCustomer: false,
+    profileLoadError: false,
+    requiresCustomerSetup: false
+  }), 'login')
+  assert.equal(getCustomerRouteStatus({
+    loading: false,
+    user: customer,
+    isVerified: true,
+    isCustomer: true,
+    profileLoadError: false,
+    requiresCustomerSetup: false
+  }), 'allowed')
+  assert.equal(getCustomerRouteStatus({
+    loading: false,
+    user: customer,
+    isVerified: false,
+    isCustomer: false,
+    profileLoadError: false,
+    requiresCustomerSetup: false
+  }), 'verify')
+  assert.equal(getCustomerRouteStatus({
+    loading: false,
+    user: customer,
+    isVerified: true,
+    isCustomer: true,
+    profileLoadError: false,
+    requiresCustomerSetup: true
+  }), 'setup')
 })

@@ -2,10 +2,14 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 import { rpcCustomer } from '../lib/customerApi'
 import {
+  isAuthCallbackUrl,
+  shouldCleanAuthCallback,
+  cleanAuthCallbackUrl
+} from '../lib/authUrlFragment.mjs'
+import {
   isAuthenticatedCustomer,
   requiresGoogleCustomerSetup
 } from '../lib/customerAuth.mjs'
-import { cleanAuthCallbackUrl } from '../lib/authUrlFragment.mjs'
 
 const AuthContext = createContext(null)
 
@@ -13,6 +17,7 @@ export function AuthProvider({ children }) {
   const [session, setSession] = useState(null)
   const [profile, setProfile] = useState(null)
   const [profileLoadError, setProfileLoadError] = useState(false)
+  const [authError, setAuthError] = useState('')
   const [loading, setLoading] = useState(true)
   const profileRequestId = useRef(0)
 
@@ -99,11 +104,19 @@ export function AuthProvider({ children }) {
 
     let active = true
     const { data: subscription } = supabase.auth.onAuthStateChange(
-      (_event, nextSession) => {
+      (event, nextSession) => {
         if (!active) return
-        const cleanedUrl = cleanAuthCallbackUrl(window.location.href)
-        if (cleanedUrl) {
-          window.history.replaceState(window.history.state, '', cleanedUrl)
+        const callbackUrl = window.location.href
+        if (shouldCleanAuthCallback(event, nextSession, callbackUrl)) {
+          const cleanedUrl = cleanAuthCallbackUrl(callbackUrl)
+          if (cleanedUrl) {
+            window.history.replaceState(window.history.state, '', cleanedUrl)
+          }
+        }
+        if (nextSession?.user) {
+          setAuthError('')
+        } else if (event === 'INITIAL_SESSION' && isAuthCallbackUrl(callbackUrl)) {
+          setAuthError('Sign-in could not be completed. Please try again.')
         }
         const requestId = ++profileRequestId.current
         setSession(nextSession)
@@ -145,6 +158,7 @@ export function AuthProvider({ children }) {
     user: session?.user || null,
     profile,
     profileLoadError,
+    authError,
     loading,
     isConfigured: isSupabaseConfigured,
     isVerified: Boolean(session?.user?.email_confirmed_at),
@@ -152,8 +166,9 @@ export function AuthProvider({ children }) {
     requiresCustomerSetup: requiresGoogleCustomerSetup(session?.user, profile),
     refreshProfile,
     refreshSession,
+    clearAuthError: () => setAuthError(''),
     signOut
-  }), [session, profile, profileLoadError, loading])
+  }), [session, profile, profileLoadError, authError, loading])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

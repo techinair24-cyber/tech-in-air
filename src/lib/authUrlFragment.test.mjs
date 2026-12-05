@@ -2,7 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   cleanAuthCallbackUrl,
-  getPageAnchorFromHash
+  getPageAnchorFromHash,
+  isAuthCallbackUrl,
+  shouldCleanAuthCallback
 } from './authUrlFragment.mjs'
 
 test('ignores Supabase authentication token and error fragments', () => {
@@ -43,4 +45,18 @@ test('cleans authentication credentials while preserving safe URL parts', () => 
     cleanAuthCallbackUrl('https://tech-in-air.vercel.app/review/edit#private-review-token'),
     null
   )
+})
+
+test('identifies code and token callback URLs without treating normal anchors as callbacks', () => {
+  assert.equal(isAuthCallbackUrl('https://tech-in-air.vercel.app/account?code=one-time-code'), true)
+  assert.equal(isAuthCallbackUrl('https://tech-in-air.vercel.app/account#access_token=secret'), true)
+  assert.equal(isAuthCallbackUrl('https://tech-in-air.vercel.app/review/edit#review-token'), false)
+})
+
+test('callback cleanup waits for a restored session or completed initial callback processing', () => {
+  const callbackUrl = 'https://tech-in-air.vercel.app/account?code=one-time-code'
+  assert.equal(shouldCleanAuthCallback('SIGNED_OUT', null, callbackUrl), false)
+  assert.equal(shouldCleanAuthCallback('INITIAL_SESSION', null, 'https://tech-in-air.vercel.app/account'), false)
+  assert.equal(shouldCleanAuthCallback('INITIAL_SESSION', null, callbackUrl), true)
+  assert.equal(shouldCleanAuthCallback('SIGNED_IN', { user: { id: 'customer-1' } }, callbackUrl), true)
 })

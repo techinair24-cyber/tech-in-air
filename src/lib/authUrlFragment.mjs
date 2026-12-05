@@ -15,8 +15,27 @@ const authFragmentParameters = [
 
 const authCallbackParameters = new Set([
   ...authFragmentParameters,
-  'token_hash'
+  'token_hash',
+  'flow_id'
 ])
+
+export function isAuthCallbackUrl(value) {
+  let url
+  try {
+    url = new URL(value, 'https://auth-callback.invalid')
+  } catch {
+    return false
+  }
+
+  return [...url.searchParams.keys()].some((parameter) =>
+    authCallbackParameters.has(parameter)
+  ) || Boolean(url.hash && hasAuthParameters(url.hash.slice(1)))
+}
+
+export function shouldCleanAuthCallback(event, session, value) {
+  return Boolean(session?.user) ||
+    (event === 'INITIAL_SESSION' && isAuthCallbackUrl(value))
+}
 
 export function getPageAnchorFromHash(hash) {
   if (typeof hash !== 'string' || !hash.startsWith('#') || hash.length === 1) {
