@@ -8,6 +8,7 @@ export default function CustomerReceipt() {
   const [receipt, setReceipt] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
+  const [reloadId, setReloadId] = useState(0)
 
   useEffect(() => {
     let active = true
@@ -24,12 +25,12 @@ export default function CustomerReceipt() {
     setError('')
     setReceipt(null)
     return () => { active = false }
-  }, [orderNumber])
+  }, [orderNumber, reloadId])
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-10">
       <Link to={`/account/orders/${encodeURIComponent(orderNumber)}`} className="text-sm text-blue-500">← Order details</Link>
-      {error && <p role="alert" className="mt-5 rounded-xl bg-red-500/10 p-3 text-sm">{error}</p>}
+      {error && <div role="alert" className="mt-5 rounded-xl bg-red-500/10 p-3 text-sm"><p>{error}</p><button type="button" onClick={() => setReloadId((value) => value + 1)} className="mt-3 rounded-lg border border-red-500/30 px-3 py-2 font-semibold">Retry</button></div>}
       {loading ? <p role="status" className="mt-5 text-sm text-[var(--muted)]">Loading verified receipt…</p> : !receipt ? null : (
         <article className="mt-5 rounded-3xl border border-[var(--border)] bg-white p-6 text-slate-950 print:border-0 sm:p-8">
           <header className="flex items-start justify-between border-b pb-5"><div><p className="text-sm font-bold uppercase tracking-[0.14em] text-blue-700">Tech in Air</p><h1 className="mt-2 text-2xl font-bold">Payment Receipt</h1></div><div className="text-right text-xs"><p className="font-mono font-bold">{receipt.receiptNumber}</p><p className="mt-1">{receipt.paymentDate ? new Date(receipt.paymentDate).toLocaleString() : ''}</p></div></header>

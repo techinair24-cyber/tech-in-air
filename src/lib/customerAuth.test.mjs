@@ -4,7 +4,7 @@ import {
   isAuthenticatedCustomer,
   getCustomerRouteStatus,
   isGoogleOAuthUser,
-  requiresGoogleCustomerSetup
+  requiresCustomerProfileSetup
 } from './customerAuth.mjs'
 
 const customer = {
@@ -28,35 +28,60 @@ test('administrator sessions never qualify as customer sessions', () => {
   assert.equal(isAuthenticatedCustomer(administrator, { id: administrator.id }), false)
 })
 
-test('Google customers must complete required profile fields and policy consent', () => {
+test('customers must complete required profile fields and policy consent', () => {
   const googleUser = {
     ...customer,
     app_metadata: { provider: 'google' },
-    user_metadata: {
-      customer_terms_accepted: true,
-      customer_privacy_accepted: true
-    }
+    user_metadata: {}
   }
   const completeProfile = {
     id: customer.id,
     fullName: 'Test Customer',
-    mobilePhone: '+919876543210'
+    mobilePhone: '+919876543210',
+    termsAcceptedAt: '2026-12-04T00:00:00.000Z',
+    privacyAcceptedAt: '2026-12-04T00:00:00.000Z'
   }
 
   assert.equal(isGoogleOAuthUser(googleUser), true)
-  assert.equal(requiresGoogleCustomerSetup(googleUser, completeProfile), false)
-  assert.equal(requiresGoogleCustomerSetup(googleUser, {
+  assert.equal(requiresCustomerProfileSetup(googleUser, completeProfile), false)
+  assert.equal(requiresCustomerProfileSetup(googleUser, {
     ...completeProfile,
     mobilePhone: null
   }), true)
-  assert.equal(requiresGoogleCustomerSetup({
+  assert.equal(requiresCustomerProfileSetup({
     ...googleUser,
     user_metadata: {}
-  }, completeProfile), true)
-  assert.equal(requiresGoogleCustomerSetup({
+  }, completeProfile), false)
+  assert.equal(requiresCustomerProfileSetup(googleUser, {
+    ...completeProfile,
+    termsAcceptedAt: null
+  }), true)
+  assert.equal(requiresCustomerProfileSetup({
     ...googleUser,
     app_metadata: { provider: 'email' }
-  }, completeProfile), false)
+  }, {
+    ...completeProfile,
+    privacyAcceptedAt: null
+  }), true)
+  assert.equal(requiresCustomerProfileSetup(googleUser, {
+    ...completeProfile,
+    fullName: 'customer'
+  }), true)
+})
+
+test('authenticated identities without a registered profile are routed to login', () => {
+  assert.equal(getCustomerRouteStatus({
+    loading: false,
+    user: customer,
+    isVerified: true,
+    isCustomer: false,
+    profileLoadError: false,
+    requiresCustomerSetup: false
+  }), 'login')
+  assert.equal(isAuthenticatedCustomer(customer, {
+    id: customer.id,
+    accountStatus: 'deleted'
+  }), false)
 })
 
 test('protected account routing waits for session restoration before choosing a destination', () => {

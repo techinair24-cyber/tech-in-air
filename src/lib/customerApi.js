@@ -38,9 +38,7 @@ export async function signUpCustomer({
   email,
   phone,
   password,
-  whatsappConsent = false,
-  termsAccepted,
-  privacyAccepted
+  whatsappConsent = false
 }) {
   if (!supabase) return unavailable()
   return supabase.auth.signUp({
@@ -50,9 +48,7 @@ export async function signUpCustomer({
       data: {
         full_name: fullName.trim(),
         mobile_phone: phone.trim(),
-        whatsapp_notification_consent: whatsappConsent,
-        customer_terms_accepted: termsAccepted === true,
-        customer_privacy_accepted: privacyAccepted === true
+        whatsapp_notification_consent: whatsappConsent
       },
       emailRedirectTo: getAuthRedirectUrl('/verify-email', window.location.origin)
     }
@@ -88,20 +84,43 @@ export async function updateEmail(email) {
   })
 }
 
-export async function updateCustomerConsent() {
-  if (!supabase) return unavailable()
-  return supabase.auth.updateUser({
-    data: {
-      customer_terms_accepted: true,
-      customer_privacy_accepted: true
-    }
+export async function completeCustomerRegistration({
+  fullName,
+  phone,
+  termsAccepted,
+  privacyAccepted
+}) {
+  return rpcCustomer('complete_customer_registration', {
+    p_full_name: fullName.trim(),
+    p_mobile_phone: phone.trim(),
+    p_terms_accepted: termsAccepted === true,
+    p_privacy_accepted: privacyAccepted === true
   })
 }
 
-export async function signInWithGoogle() {
+export async function completeCustomerProfileSetup({
+  fullName,
+  phone,
+  termsAccepted,
+  privacyAccepted
+}) {
+  return rpcCustomer('complete_customer_profile_setup', {
+    p_full_name: fullName.trim(),
+    p_mobile_phone: phone.trim(),
+    p_terms_accepted: termsAccepted === true,
+    p_privacy_accepted: privacyAccepted === true
+  })
+}
+
+export async function signInWithGoogle({ registration = false } = {}) {
   if (!supabase) return unavailable()
   return supabase.auth.signInWithOAuth({
     provider: 'google',
-    options: { redirectTo: getAuthRedirectUrl('/account', window.location.origin) }
+    options: {
+      redirectTo: getAuthRedirectUrl(
+        registration ? '/create-account?oauth=registration' : '/account',
+        window.location.origin
+      )
+    }
   })
 }

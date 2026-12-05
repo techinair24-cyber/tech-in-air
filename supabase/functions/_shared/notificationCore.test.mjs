@@ -104,7 +104,8 @@ test('email templates cover account verification, order updates and safely escap
     'order_delivered',
     'order_completed',
     'order_cancelled',
-    'refund_processed'
+    'refund_processed',
+    'account_deletion_requested'
   ]) {
     assert.ok(buildTextEmailTemplate({ eventType }), `${eventType} email template exists`)
   }
@@ -114,4 +115,11 @@ test('optional notification event mapping is explicitly supported', () => {
   assert.equal(NOTIFICATION_EVENT_TEMPLATES.ready_for_delivery.whatsappTemplate, 'ready_for_delivery')
   assert.equal(NOTIFICATION_EVENT_TEMPLATES.payment_failed.whatsappTemplate, null)
   assert.equal(NOTIFICATION_EVENT_TEMPLATES.refund_processed.emailSubject, 'Refund processed')
+  assert.equal(NOTIFICATION_EVENT_TEMPLATES.account_deletion_requested.whatsappTemplate, null)
+  const deletion = buildTextEmailTemplate({
+    eventType: 'account_deletion_requested',
+    customerName: 'Customer'
+  })
+  assert.match(deletion.text, /have not been deleted/i)
+  assert.doesNotMatch(deletion.text, /deletion reason/i)
 })

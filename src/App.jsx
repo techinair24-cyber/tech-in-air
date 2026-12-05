@@ -41,6 +41,7 @@ import VerifyEmail from './pages/VerifyEmail'
 import CustomerDashboard from './pages/CustomerDashboard'
 import CustomerOrders from './pages/CustomerOrders'
 import CustomerProfile from './pages/CustomerProfile'
+import CustomerSecurity from './pages/CustomerSecurity'
 import ClaimPreviousOrder from './pages/ClaimPreviousOrder'
 import CustomerReceipt from './pages/CustomerReceipt'
 import ProtectedRoute from './components/ProtectedRoute'
@@ -153,6 +154,7 @@ export default function App() {
               <Route path="/verify-email" element={<VerifyEmail />} />
               <Route path="/account" element={<ProtectedRoute><CustomerDashboard /></ProtectedRoute>} />
               <Route path="/account/profile" element={<ProtectedRoute><CustomerProfile /></ProtectedRoute>} />
+              <Route path="/account/security" element={<ProtectedRoute><CustomerSecurity /></ProtectedRoute>} />
               <Route path="/account/orders" element={<ProtectedRoute><CustomerOrders /></ProtectedRoute>} />
               <Route path="/account/orders/:orderNumber" element={<ProtectedRoute><CustomerOrders /></ProtectedRoute>} />
               <Route path="/account/receipt/:orderNumber" element={<ProtectedRoute><CustomerReceipt /></ProtectedRoute>} />

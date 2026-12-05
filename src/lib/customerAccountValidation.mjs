@@ -2,7 +2,9 @@ export function validateCustomerRegistration(values, consent) {
   if (!values || typeof values !== 'object') {
     return 'Enter valid account details.'
   }
-  if (typeof values.fullName !== 'string' || values.fullName.trim().length < 2) {
+  if (typeof values.fullName !== 'string' ||
+      values.fullName.trim().length < 2 ||
+      values.fullName.trim().length > 120) {
     return 'Enter your full name.'
   }
   if (typeof values.email !== 'string' ||

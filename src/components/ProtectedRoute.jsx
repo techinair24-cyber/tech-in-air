@@ -26,6 +26,7 @@ export default function ProtectedRoute({ children, requireVerified = true }) {
         <p role="alert" className="text-sm text-red-600">
           Your customer profile could not be loaded. Please sign in again.
         </p>
+        <button type="button" onClick={auth.refreshProfile} className="mt-5 rounded-xl border border-[var(--border)] px-4 py-3 text-sm font-semibold">Retry</button>
         <Link to="/login" className="primary-button mt-5 inline-flex">Go to Login</Link>
       </div>
     )

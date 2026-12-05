@@ -11,7 +11,8 @@ export const NOTIFICATION_EVENT_TEMPLATES = {
   order_completed: { emailSubject: 'Your order is complete', whatsappTemplate: null },
   order_cancelled: { emailSubject: 'Your order was cancelled', whatsappTemplate: null },
   refund_processed: { emailSubject: 'Refund processed', whatsappTemplate: 'refund_processed' },
-  account_security: { emailSubject: 'Account security notification', whatsappTemplate: null }
+  account_security: { emailSubject: 'Account security notification', whatsappTemplate: null },
+  account_deletion_requested: { emailSubject: 'Account deletion request received', whatsappTemplate: null }
 }
 
 export const MAX_NOTIFICATION_ATTEMPTS = 5
@@ -95,6 +96,10 @@ const EVENT_COPY = {
   account_security: {
     heading: 'Account security update',
     message: 'There has been an update to your Tech in Air account security.'
+  },
+  account_deletion_requested: {
+    heading: 'Account deletion request received',
+    message: 'We received your account deletion request. Your account and order records have not been deleted by submitting this request.'
   }
 }
 

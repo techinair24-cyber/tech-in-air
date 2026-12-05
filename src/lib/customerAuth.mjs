@@ -3,7 +3,8 @@ export function isAuthenticatedCustomer(user, profile) {
     user?.id &&
     typeof user.email_confirmed_at === 'string' &&
     user.app_metadata?.role !== 'admin' &&
-    profile?.id === user.id
+    profile?.id === user.id &&
+    profile.accountStatus !== 'deleted'
   )
 }
 
@@ -12,8 +13,9 @@ export function isGoogleOAuthUser(user) {
     user?.identities?.some((identity) => identity.provider === 'google') === true
 }
 
-export function requiresGoogleCustomerSetup(user, profile) {
-  if (!isGoogleOAuthUser(user)) return false
+export function requiresCustomerProfileSetup(user, profile) {
+  if (!user?.id) return false
+  if (!profile || profile.id !== user?.id) return false
 
   const fullName = typeof profile?.fullName === 'string'
     ? profile.fullName.trim()
@@ -22,13 +24,12 @@ export function requiresGoogleCustomerSetup(user, profile) {
     ? profile.mobilePhone.trim()
     : ''
   const hasValidPhone = /^\+[1-9]\d{7,14}$/.test(mobilePhone)
-  const metadata = user.user_metadata || {}
 
   return fullName.length < 2 ||
-    fullName === 'Customer' ||
+    fullName.toLowerCase() === 'customer' ||
     !hasValidPhone ||
-    metadata.customer_terms_accepted !== true ||
-    metadata.customer_privacy_accepted !== true
+    !profile.termsAcceptedAt ||
+    !profile.privacyAcceptedAt
 }
 
 export function getCustomerRouteStatus(auth, requireVerified = true) {

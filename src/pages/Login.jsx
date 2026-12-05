@@ -9,12 +9,14 @@ export default function Login() {
     isConfigured,
     loading: authLoading,
     user,
+    profile,
     isCustomer,
     requiresCustomerSetup,
     profileLoadError,
     refreshProfile,
     authError,
-    clearAuthError
+    clearAuthError,
+    signOut
   } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
@@ -24,6 +26,7 @@ export default function Login() {
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [accountSwitchError, setAccountSwitchError] = useState('')
 
   async function submit(event) {
     event.preventDefault()
@@ -60,7 +63,28 @@ export default function Login() {
     }
   }
 
+  async function useDifferentAccount() {
+    setAccountSwitchError('')
+    try {
+      const signOutError = await signOut()
+      if (signOutError) throw signOutError
+    } catch {
+      setAccountSwitchError('Could not sign out. Please try again.')
+    }
+  }
+
   if (!authLoading && user?.app_metadata?.role !== 'admin') {
+    if (user && profile?.accountStatus === 'deleted') {
+      return (
+        <div className="mx-auto max-w-md px-4 py-12">
+          <div className="rounded-3xl border border-[var(--border)] bg-[var(--card)] p-6 sm:p-8">
+            <h1 className="text-2xl font-bold">Customer account closed</h1>
+            <p className="mt-3 text-sm text-[var(--muted)]">This customer profile is closed. Contact support if you believe this is an error.</p>
+            <Link to="/contact" className="primary-button mt-5 block w-full text-center">Contact support</Link>
+          </div>
+        </div>
+      )
+    }
     if (user && !user.email_confirmed_at) {
       return <Navigate to="/verify-email" replace state={{ email: user.email }} />
     }
@@ -88,8 +112,16 @@ export default function Login() {
     }
     if (user) {
       return (
-        <div className="mx-auto max-w-md px-4 py-12" role="status">
-          Loading your customer profile…
+        <div className="mx-auto max-w-md px-4 py-12">
+          <div className="rounded-3xl border border-[var(--border)] bg-[var(--card)] p-6 sm:p-8">
+            <h1 className="text-3xl font-bold">Customer account not found</h1>
+            <p className="mt-4 text-sm text-[var(--muted)]">
+              This identity is authenticated, but it does not have a completed Tech in Air customer profile. Complete registration to access customer pages.
+            </p>
+            {accountSwitchError && <p role="alert" className="mt-4 text-sm text-red-700 dark:text-red-300">{accountSwitchError}</p>}
+            <Link to="/create-account" className="primary-button mt-5 block w-full text-center">Complete registration</Link>
+            <button type="button" onClick={useDifferentAccount} className="mt-3 w-full rounded-xl border border-[var(--border)] px-4 py-3 text-sm font-semibold">Use a different account</button>
+          </div>
         </div>
       )
     }
@@ -99,6 +131,7 @@ export default function Login() {
     <div className="mx-auto max-w-md px-4 py-12">
       <div className="rounded-3xl border border-[var(--border)] bg-[var(--card)] p-6 sm:p-8">
         <h1 className="text-3xl font-bold">Login</h1>
+        {location.state?.message && <p role="status" className="mt-5 rounded-xl bg-blue-500/10 p-3 text-sm text-slate-800 dark:text-slate-200">{location.state.message}</p>}
         {(error || authError) && <p role="alert" className="mt-5 rounded-xl bg-red-500/10 p-3 text-sm text-red-700 dark:text-red-300">{error || authError}</p>}
         <form onSubmit={submit} className="mt-6 space-y-4">
           <label className="block text-sm font-medium">Email<input type="email" required autoComplete="email" className="mt-2 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-3" value={email} onChange={(event) => setEmail(event.target.value)} /></label>

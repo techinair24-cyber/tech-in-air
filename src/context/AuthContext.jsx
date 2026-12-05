@@ -8,7 +8,7 @@ import {
 } from '../lib/authUrlFragment.mjs'
 import {
   isAuthenticatedCustomer,
-  requiresGoogleCustomerSetup
+  requiresCustomerProfileSetup
 } from '../lib/customerAuth.mjs'
 
 const AuthContext = createContext(null)
@@ -40,27 +40,39 @@ export function AuthProvider({ children }) {
         return null
       }
 
+      if (!existingProfile) {
+        setProfile(null)
+        setProfileLoadError(false)
+        return null
+      }
+
       const metadata = currentUser.user_metadata || {}
       const metadataName = [metadata.full_name, metadata.name]
         .find((name) => typeof name === 'string' && name.trim())
         ?.trim()
       let customerProfile = existingProfile
-      if (!customerProfile ||
-          (customerProfile.fullName === 'Customer' && metadataName)) {
-        const { data: ensuredProfile, error: ensureError } = await rpcCustomer(
-          'ensure_customer_profile',
+      const savedPhone = customerProfile.mobilePhone || null
+      const savedPhoneIsValid = !savedPhone || /^\+[1-9]\d{7,14}$/.test(savedPhone)
+      if (customerProfile.accountStatus !== 'deleted' &&
+          customerProfile.fullName === 'Customer' &&
+          metadataName &&
+          savedPhoneIsValid) {
+        const { data: updatedProfile, error: updateError } = await rpcCustomer(
+          'update_customer_profile',
           {
             p_full_name: metadataName || customerProfile?.fullName || 'Customer',
-            p_mobile_phone: metadata.mobile_phone || null
+            p_mobile_phone: savedPhone,
+            p_billing_address: customerProfile.billingAddress || {},
+            p_notification_preferences: customerProfile.notificationPreferences || {}
           }
         )
         if (requestId !== profileRequestId.current) return null
-        if (ensureError) {
+        if (updateError) {
           setProfile(null)
           setProfileLoadError(true)
           return null
         }
-        customerProfile = ensuredProfile
+        customerProfile = updatedProfile
       }
 
       if (!customerProfile || customerProfile.id !== currentUser.id) {
@@ -82,8 +94,15 @@ export function AuthProvider({ children }) {
 
   async function refreshProfile() {
     const requestId = ++profileRequestId.current
-    setProfileLoadError(false)
-    return loadCustomerProfile(session, requestId)
+    const recoveringProfileError = profileLoadError
+    if (recoveringProfileError) setLoading(true)
+    try {
+      return await loadCustomerProfile(session, requestId)
+    } finally {
+      if (recoveringProfileError && requestId === profileRequestId.current) {
+        setLoading(false)
+      }
+    }
   }
 
   async function refreshSession() {
@@ -163,7 +182,7 @@ export function AuthProvider({ children }) {
     isConfigured: isSupabaseConfigured,
     isVerified: Boolean(session?.user?.email_confirmed_at),
     isCustomer: isAuthenticatedCustomer(session?.user, profile),
-    requiresCustomerSetup: requiresGoogleCustomerSetup(session?.user, profile),
+    requiresCustomerSetup: requiresCustomerProfileSetup(session?.user, profile),
     refreshProfile,
     refreshSession,
     clearAuthError: () => setAuthError(''),

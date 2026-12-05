@@ -2,7 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   formatBillingAddress,
-  parseBillingAddress
+  getBillingAddressFields,
+  getCustomerInitials,
+  parseBillingAddress,
+  updateBillingAddress
 } from './customerProfileData.mjs'
 
 test('billing address editor is blank for an empty or missing address', () => {
@@ -21,4 +24,35 @@ test('billing address parser rejects invalid JSON and non-object values', () => 
   assert.throws(() => parseBillingAddress('{'), /valid JSON/)
   assert.throws(() => parseBillingAddress('null'), /JSON object/)
   assert.throws(() => parseBillingAddress('[]'), /JSON object/)
+})
+
+test('structured billing fields retain saved data and normalize legacy address keys', () => {
+  const saved = {
+    street: '42 Main Road',
+    city: 'Bengaluru',
+    postcode: '560001',
+    deliveryNote: 'Leave at reception'
+  }
+  const fields = getBillingAddressFields(saved)
+  assert.equal(fields.addressLine1, '42 Main Road')
+  assert.equal(fields.city, 'Bengaluru')
+  assert.equal(fields.postalCode, '560001')
+
+  assert.deepEqual(updateBillingAddress(saved, {
+    ...fields,
+    city: 'Mysuru',
+    state: 'Karnataka'
+  }), {
+    deliveryNote: 'Leave at reception',
+    addressLine1: '42 Main Road',
+    city: 'Mysuru',
+    state: 'Karnataka',
+    postalCode: '560001'
+  })
+})
+
+test('customer avatar initials handle whitespace and long names', () => {
+  assert.equal(getCustomerInitials('  Deepthi   MG '), 'DM')
+  assert.equal(getCustomerInitials('customer'), 'C')
+  assert.equal(getCustomerInitials(''), '')
 })

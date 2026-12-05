@@ -13,13 +13,35 @@
 
 Prepare and review:
 
-`supabase/migrations/20261203190000_customer_account_v2.sql`
+- `supabase/migrations/20261203190000_customer_account_v2.sql`
+- `supabase/migrations/20261205125500_customer_registration_lifecycle.sql`
 
-Do not apply this migration to production without staging review and a database backup.
+Do not apply these migrations to production without staging review and a database backup.
 
 The migration adds customer profiles, Store order ownership, claim audit, notification
 preferences, outbox, delivery history, authenticated RPCs, RLS, grants and notification
 triggers. Existing Store tables and guest tracking behavior are preserved.
+
+The lifecycle migration depends on the earlier Customer Account V2 migration and the
+Supabase Auth `auth.sessions` table. Release it as a coordinated backend/frontend update:
+the new frontend calls registration and profile-setup RPCs introduced by this migration,
+while the older deployed frontend may still call `ensure_customer_profile`, which this
+migration revokes. Applying only one side can temporarily interrupt registration or
+profile restoration; schedule the migration and frontend release together.
+
+Recommended deployment sequence:
+
+1. Confirm `20261203190000_customer_account_v2.sql` is already applied and the target
+   Supabase Auth schema exposes `auth.sessions(id, user_id, created_at)`.
+2. Deploy the notification processor containing the
+   `account_deletion_requested` email template, if that processor is enabled.
+3. Apply `20261205125500_customer_registration_lifecycle.sql`.
+4. Immediately deploy the matching Customer frontend. The legacy no-argument deletion
+   RPC remains available, but `ensure_customer_profile` and authenticated order linking
+   are intentionally unavailable.
+5. Verify registered account access, setup for incomplete profiles, secure checkout
+   ownership, and guest order claiming. Do not use a deletion-request smoke test that
+   would enqueue a real customer email.
 
 ## Authentication configuration
 
@@ -28,8 +50,9 @@ Supabase Auth requires:
 1. Enable email/password provider.
 2. Set the production Site URL to `https://tech-in-air.vercel.app`.
 3. Add `https://tech-in-air.vercel.app/verify-email`,
-   `https://tech-in-air.vercel.app/reset-password`, and
-   `https://tech-in-air.vercel.app/account` to the Supabase Auth redirect URL allow-list.
+   `https://tech-in-air.vercel.app/reset-password`,
+   `https://tech-in-air.vercel.app/account`, and
+   `https://tech-in-air.vercel.app/create-account` to the Supabase Auth redirect URL allow-list.
    Local development callbacks use the current localhost origin and must also be allow-listed.
 4. Configure Supabase Auth SMTP with the existing Gmail sender
    `tech.in.air24@gmail.com`. This SMTP setting is for Supabase Auth messages such as
@@ -41,17 +64,32 @@ Google sign-in is intentionally disabled unless this frontend variable is exactl
 
 Google also requires Supabase provider credentials, authorized redirect URLs and the
 Google OAuth consent screen. Those external values are not represented in this repository.
-When Google sign-in is enabled, verified Google users must complete a valid customer
-name, mobile number, Terms acceptance and Privacy Policy acceptance before customer
-account routes are available. Policy acceptance is stored in the signed-in user's
-Supabase Auth user metadata; customer profile and order data continue to use the
-existing authenticated RPCs and ownership checks.
+When Google sign-in is enabled, Google OAuth can create an Auth identity even when a
+user starts from Login. That identity is not a customer account: it cannot access
+protected customer routes, claim or link orders, create a customer profile, or enqueue
+the welcome notification until the explicit registration RPC succeeds. A user who
+chooses Google from Create Account must accept the Terms and Privacy Policy before
+starting OAuth and confirm them again while completing registration after returning.
+The database records acceptance timestamps and validates the verified identity,
+required name and phone, and both acceptance values. Existing customer profiles are
+preserved; Google profiles created by the earlier flow may be asked to complete any
+missing profile or policy information.
+
+The registration lifecycle migration revokes authenticated use of the legacy
+`ensure_customer_profile` RPC. Do not release the matching frontend before the
+migration has been reviewed and applied to the intended Supabase project. OAuth identity
+creation itself is controlled by Supabase and cannot be prevented by this frontend;
+incomplete identities remain unregistered and restricted.
+Protected customer RPCs require a verified account with a non-placeholder name, valid
+phone, and both policy timestamps. Existing profiles missing any required item must
+complete profile setup before protected customer data is available; their historical
+orders are retained.
 
 ## Required frontend variables
 
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_ANON_KEY`
-- `VITE_SUPABASE_GOOGLE_AUTH_ENABLED=false`
+- `VITE_SUPABASE_GOOGLE_AUTH_ENABLED` (set to `true` in the Vercel Production environment to enable Google; default to `false` elsewhere)
 
 Never place the Supabase service-role key or provider secrets in Vite variables.
 
@@ -114,7 +152,8 @@ Invoke only through a private scheduled or authorized server mechanism:
 `X-Store-Notification-Secret: <STORE_NOTIFICATION_PROCESSOR_SECRET>`
 
 The processor uses outbox idempotency keys and bounded retries. It covers welcome after
-verified account initialization; order confirmation; successful/failed payments;
+explicit verified customer registration; account deletion request acknowledgement;
+order confirmation; successful/failed payments;
 requirements received; accepted, in-progress, ready, delivered, completed and cancelled
 orders; and processed refunds. Payment success/failure and fulfillment state are
 independent of email/WhatsApp delivery. A claimed item whose `updated_at` has been
@@ -130,10 +169,11 @@ secrets and the scheduler's protected secret store.
 
 ## Backend RPCs
 
-- `ensure_customer_profile`
+- `complete_customer_registration`
+- `complete_customer_profile_setup`
 - `get_customer_profile`
 - `update_customer_profile`
-- `link_store_order_to_verified_customer`
+- `link_store_order_to_verified_customer_service` (service-role only; Store checkout)
 - `claim_store_order`
 - `get_customer_dashboard`
 - `get_customer_orders`
@@ -141,13 +181,29 @@ secrets and the scheduler's protected secret store.
 - `get_customer_receipt`
 - `request_customer_account_deletion`
 
+`ensure_customer_profile` is retained only for migration compatibility and revoked from
+public and authenticated callers. The legacy authenticated
+`link_store_order_to_verified_customer` RPC is also revoked; only trusted Store checkout
+may use the service-role link RPC. Guest order claims still require the order number and
+secure access token.
+
+Account deletion requires a Supabase `session_id` whose server-side `auth.sessions.created_at`
+is within 15 minutes. This uses the verified session creation time, not the access-token
+issue/refresh time, and works for password and Google sign-ins. It records a pending
+request and optional reason without deleting profiles or historical order/payment
+records. A staff-reviewed deletion and Admin-side approval workflow remain a separate
+operational requirement; this Customer project does not implement Admin controls.
+
 Admin compatibility should use separate, authenticated Admin RPCs. Customer profile
 and ownership tables must remain protected from direct public access.
 
 ## Security and rollback
 
 - Customer routes require a valid Supabase session and verified email where configured.
-- RPC ownership checks use `auth.uid()`; frontend customer IDs are not trusted.
+- Customer RPCs require a complete, verified, non-deleted profile; direct profile writes
+  remain unavailable to authenticated clients.
+- Checkout ownership is assigned only by the service-role Store flow; guest claims still
+  require the order number and secure access token.
 - Order claims require the existing order number plus the existing secure access token.
 - Receipt data is returned only to the owning verified customer.
 - Deletion requests preserve order, payment and refund records.

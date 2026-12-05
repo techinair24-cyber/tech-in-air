@@ -37,6 +37,12 @@ test('cleans authentication credentials while preserving safe URL parts', () => 
   )
   assert.equal(
     cleanAuthCallbackUrl(
+      'https://tech-in-air.vercel.app/create-account?oauth=registration&code=private-code&state=auth-state'
+    ),
+    '/create-account?oauth=registration'
+  )
+  assert.equal(
+    cleanAuthCallbackUrl(
       'https://tech-in-air.vercel.app/reset-password#access_token=private-token&refresh_token=private-refresh'
     ),
     '/reset-password'

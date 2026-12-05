@@ -1,14 +1,27 @@
 import { useEffect, useState } from 'react'
-import { rpcCustomer, updatePassword, updateEmail } from '../lib/customerApi'
+import { Link } from 'react-router-dom'
+import { rpcCustomer } from '../lib/customerApi'
 import { useAuth } from '../context/AuthContext'
-import { formatBillingAddress, parseBillingAddress } from '../lib/customerProfileData.mjs'
+import {
+  getBillingAddressFields,
+  updateBillingAddress
+} from '../lib/customerProfileData.mjs'
+
+const fieldClass = 'mt-2 w-full min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-3 text-sm text-slate-900 outline-none focus:border-blue-500 dark:text-slate-100'
+const addressFieldNames = ['addressLine1', 'addressLine2', 'city', 'state', 'postalCode', 'country']
 
 export default function CustomerProfile() {
-  const { profile, refreshProfile } = useAuth()
-  const [values, setValues] = useState({ fullName: '', mobilePhone: '', address: '' })
-  const [preferences, setPreferences] = useState({ emailTransactional: true, whatsappTransactional: false, marketing: false })
-  const [password, setPassword] = useState('')
-  const [email, setEmail] = useState('')
+  const { profile, refreshProfile, isVerified } = useAuth()
+  const [values, setValues] = useState({
+    fullName: '',
+    mobilePhone: '',
+    address: getBillingAddressFields({})
+  })
+  const [preferences, setPreferences] = useState({
+    emailTransactional: true,
+    whatsappTransactional: false,
+    marketing: false
+  })
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -18,7 +31,7 @@ export default function CustomerProfile() {
     setValues({
       fullName: profile.fullName || '',
       mobilePhone: profile.mobilePhone || '',
-      address: formatBillingAddress(profile.billingAddress)
+      address: getBillingAddressFields(profile.billingAddress)
     })
     setPreferences({
       emailTransactional: profile.notificationPreferences?.emailTransactional !== false,
@@ -31,96 +44,118 @@ export default function CustomerProfile() {
     event.preventDefault()
     setError('')
     setMessage('')
-    let address
-    try {
-      address = parseBillingAddress(values.address)
-    } catch (parseError) {
-      return setError(parseError.message)
+    if (values.fullName.trim().length < 2 || values.fullName.trim().length > 120) {
+      setError('Enter your full name (2–120 characters).')
+      return
+    }
+    if (values.mobilePhone.trim() &&
+        !/^\+[1-9]\d{7,14}$/.test(values.mobilePhone.trim())) {
+      setError('Enter a mobile number with country code, such as +919876543210.')
+      return
     }
 
     setSaving(true)
     try {
       const { error: rpcError } = await rpcCustomer('update_customer_profile', {
-        p_full_name: values.fullName,
-        p_mobile_phone: values.mobilePhone,
-        p_billing_address: address,
+        p_full_name: values.fullName.trim(),
+        p_mobile_phone: values.mobilePhone.trim() || null,
+        p_billing_address: updateBillingAddress(profile?.billingAddress, values.address),
         p_notification_preferences: preferences
       })
-      if (rpcError) return setError(rpcError.message)
+      if (rpcError) {
+        setError('Your profile and notification preferences could not be saved. Please try again.')
+        return
+      }
       const refreshedProfile = await refreshProfile()
       if (!refreshedProfile) {
-        return setError('Your profile was saved, but the updated profile could not be reloaded. Please refresh and try again.')
+        setError('Your profile was saved, but the updated profile could not be reloaded. Please refresh and try again.')
+        return
       }
-      setMessage('Profile updated.')
+      setMessage('Profile and notification preferences updated.')
     } catch {
-      setError('Your profile could not be saved. Please try again.')
+      setError('Your profile and notification preferences could not be saved. Please try again.')
     } finally {
       setSaving(false)
     }
   }
 
-  async function changePassword(event) {
-    event.preventDefault()
-    setError('')
-    setMessage('')
-    if (password.length < 8) return setError('Password must contain at least 8 characters.')
-    try {
-      const { error: authError } = await updatePassword(password)
-      if (authError) setError(authError.message)
-      else { setPassword(''); setMessage('Password changed.') }
-    } catch {
-      setError('Your password could not be changed. Please try again.')
-    }
-  }
-
-  async function changeEmail(event) {
-    event.preventDefault()
-    setError('')
-    setMessage('')
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      return setError('Enter a valid email address.')
-    }
-    try {
-      const { error: authError } = await updateEmail(email)
-      if (authError) setError(authError.message)
-      else {
-        setEmail('')
-        setMessage('Email change verification has been requested. Confirm the verification link before signing in with the new address.')
-      }
-    } catch {
-      setError('Your email change could not be requested. Please try again.')
-    }
-  }
-
-  async function requestDeletion() {
-    if (!window.confirm('Request account deletion? Financial and order records will be preserved.')) return
-    setError('')
-    setMessage('')
-    try {
-      const { error: rpcError } = await rpcCustomer('request_customer_account_deletion')
-      if (rpcError) setError(rpcError.message)
-      else setMessage('Deletion request recorded. Financial records will be preserved.')
-    } catch {
-      setError('The deletion request could not be recorded. Please try again.')
-    }
-  }
-
   return (
-    <div className="mx-auto max-w-3xl px-4 py-10">
-      <h1 className="text-3xl font-bold">My Profile</h1>
+    <div className="mx-auto max-w-4xl px-4 py-10">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <Link to="/account" className="text-sm text-blue-500">← My Account</Link>
+          <h1 className="mt-3 text-3xl font-bold">My Profile</h1>
+          <p className="mt-2 text-sm text-[var(--muted)]">Manage your customer information, billing address and notification choices.</p>
+        </div>
+        <Link to="/account/security" className="rounded-xl border border-[var(--border)] px-4 py-3 text-center text-sm font-semibold">Account &amp; Security</Link>
+      </div>
+
+      <section className="mt-6 flex flex-col gap-2 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 text-sm sm:flex-row sm:items-center sm:justify-between">
+        <p className="min-w-0 break-all"><span className="font-semibold">Email:</span> {profile?.email || 'Not available'}</p>
+        <span className={`w-fit rounded-full px-3 py-1 text-xs font-semibold ${isVerified ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/10 text-amber-700 dark:text-amber-300'}`}>
+          {isVerified ? 'Email verified' : 'Email verification required'}
+        </span>
+      </section>
+
       {error && <p role="alert" className="mt-5 rounded-xl bg-red-500/10 p-3 text-sm text-red-700 dark:text-red-300">{error}</p>}
-      {message && <p role="status" className="mt-5 rounded-xl bg-emerald-500/10 p-3 text-sm">{message}</p>}
-      <form onSubmit={save} className="mt-6 space-y-5 rounded-3xl border border-[var(--border)] bg-[var(--card)] p-6">
-        <label className="block text-sm font-medium">Full name<input className="mt-2 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-3" value={values.fullName} onChange={(event) => setValues((current) => ({ ...current, fullName: event.target.value }))} /></label>
-        <label className="block text-sm font-medium">Mobile number<input className="mt-2 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-3" value={values.mobilePhone} onChange={(event) => setValues((current) => ({ ...current, mobilePhone: event.target.value }))} /></label>
-        <label className="block text-sm font-medium">Email address<input disabled className="mt-2 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-3 opacity-70" value={profile?.email || ''} /></label>
-        <label className="block text-sm font-medium">Optional billing address<textarea rows="4" className="mt-2 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-3" value={values.address} onChange={(event) => setValues((current) => ({ ...current, address: event.target.value }))} /></label>
-        <fieldset className="space-y-3"><legend className="text-sm font-bold">Notification preferences</legend><label className="flex gap-3 text-sm"><input type="checkbox" checked={preferences.emailTransactional} onChange={(event) => setPreferences((current) => ({ ...current, emailTransactional: event.target.checked }))} />Email transactional notifications</label><label className="flex gap-3 text-sm"><input type="checkbox" checked={preferences.marketing} onChange={(event) => setPreferences((current) => ({ ...current, marketing: event.target.checked }))} />Optional marketing email</label></fieldset>
+      {message && <p role="status" className="mt-5 rounded-xl bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300">{message}</p>}
+
+      <form onSubmit={save} className="mt-5 space-y-6 rounded-3xl border border-[var(--border)] bg-[var(--card)] p-5 sm:p-6">
+        <section>
+          <h2 className="text-lg font-bold">Personal information</h2>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <label className="block text-sm font-medium">Full name<input required autoComplete="name" className={fieldClass} value={values.fullName} onChange={(event) => setValues((current) => ({ ...current, fullName: event.target.value }))} /></label>
+            <label className="block text-sm font-medium">Mobile number<input inputMode="tel" autoComplete="tel" placeholder="+919876543210" className={fieldClass} value={values.mobilePhone} onChange={(event) => setValues((current) => ({ ...current, mobilePhone: event.target.value }))} /></label>
+          </div>
+        </section>
+
+        <section className="border-t border-[var(--border)] pt-5">
+          <h2 className="text-lg font-bold">Optional billing address</h2>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            {addressFieldNames.map((name) => {
+              const label = {
+                addressLine1: 'Address line 1',
+                addressLine2: 'Address line 2',
+                city: 'City',
+                state: 'State / Province',
+                postalCode: 'Postal code',
+                country: 'Country'
+              }[name]
+              const autocomplete = {
+                addressLine1: 'address-line1',
+                addressLine2: 'address-line2',
+                city: 'address-level2',
+                state: 'address-level1',
+                postalCode: 'postal-code',
+                country: 'country-name'
+              }[name]
+              return (
+                <label key={name} className="block text-sm font-medium">
+                  {label}
+                  <input
+                    autoComplete={autocomplete}
+                    className={fieldClass}
+                    value={values.address[name]}
+                    onChange={(event) => setValues((current) => ({
+                      ...current,
+                      address: { ...current.address, [name]: event.target.value }
+                    }))}
+                  />
+                </label>
+              )
+            })}
+          </div>
+        </section>
+
+        <section className="border-t border-[var(--border)] pt-5">
+          <h2 className="text-lg font-bold">Notification preferences</h2>
+          <div className="mt-4 space-y-3">
+            <label className="flex items-start gap-3 text-sm"><input className="mt-1" type="checkbox" checked={preferences.emailTransactional} onChange={(event) => setPreferences((current) => ({ ...current, emailTransactional: event.target.checked }))} /><span>Email order and account notifications</span></label>
+            <label className="flex items-start gap-3 text-sm"><input className="mt-1" type="checkbox" checked={preferences.marketing} onChange={(event) => setPreferences((current) => ({ ...current, marketing: event.target.checked }))} /><span>Optional marketing email</span></label>
+          </div>
+        </section>
         <button type="submit" disabled={saving} className="primary-button disabled:cursor-not-allowed disabled:opacity-60">{saving ? 'Saving profile…' : 'Save profile'}</button>
       </form>
-      <form onSubmit={changePassword} className="mt-5 rounded-3xl border border-[var(--border)] bg-[var(--card)] p-6"><h2 className="font-bold">Change password</h2><input type="password" autoComplete="new-password" className="mt-3 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-3" placeholder="New password" value={password} onChange={(event) => setPassword(event.target.value)} /><button className="primary-button mt-3">Change password</button></form>
-      <form onSubmit={changeEmail} className="mt-5 rounded-3xl border border-[var(--border)] bg-[var(--card)] p-6"><h2 className="font-bold">Change email</h2><input type="email" autoComplete="email" className="mt-3 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-3" placeholder="New email address" value={email} onChange={(event) => setEmail(event.target.value)} /><button className="primary-button mt-3">Request email verification</button></form>
-      <button type="button" onClick={requestDeletion} className="mt-5 rounded-xl border border-red-500/40 px-4 py-3 text-sm font-semibold text-red-600">Request account deletion</button>
     </div>
   )
 }

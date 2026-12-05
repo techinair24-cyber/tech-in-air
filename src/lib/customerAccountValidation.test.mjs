@@ -26,6 +26,14 @@ test('rejects invalid registration details and mismatched consent', () => {
   }, { terms: false, privacy: false }), 'Enter your full name.')
 
   assert.equal(validateCustomerRegistration({
+    fullName: 'N'.repeat(121),
+    email: 'test@example.com',
+    phone: '+919876543210',
+    password: 'StrongPass123!',
+    confirmPassword: 'StrongPass123!'
+  }, { terms: true, privacy: true }), 'Enter your full name.')
+
+  assert.equal(validateCustomerRegistration({
     fullName: 'Test Customer',
     email: 'test@example.com',
     phone: '9876543210',
