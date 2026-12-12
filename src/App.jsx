@@ -45,6 +45,7 @@ import CustomerSecurity from './pages/CustomerSecurity'
 import ClaimPreviousOrder from './pages/ClaimPreviousOrder'
 import CustomerReceipt from './pages/CustomerReceipt'
 import ProtectedRoute from './components/ProtectedRoute'
+import ChristmasEdition, { CHRISTMAS_EDITION_ENABLED, ChristmasGreetingBanner } from './components/ChristmasEdition'
 
 export default function App() {
   const location = useLocation()
@@ -78,12 +79,18 @@ export default function App() {
   }, [])
 
   return (
-    <div className="public-site min-h-screen bg-[var(--bg)] text-[var(--foreground)] transition-colors duration-200">
+    <div className={`public-site min-h-screen bg-[var(--bg)] text-[var(--foreground)] transition-colors duration-200${CHRISTMAS_EDITION_ENABLED ? ' christmas-edition-active' : ''}`}>
+      <ChristmasEdition />
       <OpeningAnimation />
       <SeoMetadata />
       <Navbar />
 
       <main className="pt-24 md:pt-28">
+        {CHRISTMAS_EDITION_ENABLED && location.pathname === '/' && (
+          <div className="christmas-home-banner">
+            <ChristmasGreetingBanner />
+          </div>
+        )}
         <PublicAnnouncementBanner />
         <PublicOfferBanner />
 

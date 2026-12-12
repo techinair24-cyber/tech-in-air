@@ -1,11 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Bot, MessageCircle, Send, Sparkles, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'framer-motion'
+import { useLocation } from 'react-router-dom'
 import './TechieChatbot.css'
+import {
+  CHRISTMAS_EDITION_ENABLED,
+  CHRISTMAS_FLYBY_DURATION_SECONDS,
+  ChristmasFlyby,
+} from './ChristmasEdition'
 
 const API_BASE_URL = (import.meta.env.VITE_CHATBOT_API_URL || '').trim().replace(/\/+$/, '')
 const WHATSAPP_URL = 'https://wa.me/918310808011'
 const MAX_MESSAGE_LENGTH = 2000
+const CHRISTMAS_DOUBLE_ACTIVATION_DELAY_MS = 400
+const CHRISTMAS_DOUBLE_TAP_MAX_DISTANCE = 40
 const LOGO_URL = '/Logo/TA%20logo.png'
 const QUICK_REPLIES = [
   '🚀 Start a Project',
@@ -109,6 +117,7 @@ function renderAssistantText(text) {
 }
 
 export default function TechieChatbot({ context = '' }) {
+  const { pathname } = useLocation()
   const [isOpen, setIsOpen] = useState(false)
   const [messages, setMessages] = useState([])
   const [input, setInput] = useState('')
@@ -119,6 +128,142 @@ export default function TechieChatbot({ context = '' }) {
   const launcherRef = useRef(null)
   const isSubmittingRef = useRef(false)
   const historyRef = useRef([])
+  const christmasAudioRef = useRef(null)
+  const christmasAudioActiveRef = useRef(false)
+  const christmasFlybyActiveRef = useRef(false)
+  const lastTouchTapRef = useRef(null)
+  const lastKeyboardActivationRef = useRef(null)
+  const [isChristmasAudioPlaying, setIsChristmasAudioPlaying] = useState(false)
+  const [isChristmasFlybyActive, setIsChristmasFlybyActive] = useState(false)
+  const [christmasAudioStatus, setChristmasAudioStatus] = useState('')
+  const isSensitiveExperience = /^\/(?:store(?:\/|$)|account(?:\/|$)|login$|create-account$|forgot-password$|reset-password$|verify-email$)/.test(pathname)
+
+  const finishChristmasAudio = () => {
+    const audio = christmasAudioRef.current
+    if (audio) {
+      audio.pause()
+      audio.currentTime = 0
+      audio.volume = 1
+    }
+    christmasAudioActiveRef.current = false
+    christmasFlybyActiveRef.current = false
+    setIsChristmasAudioPlaying(false)
+    setIsChristmasFlybyActive(false)
+  }
+
+  const handleChristmasAudioEnded = () => {
+    if (!christmasFlybyActiveRef.current) finishChristmasAudio()
+  }
+
+  const handleChristmasAudioError = () => {
+    finishChristmasAudio()
+    setChristmasAudioStatus('Christmas audio could not be loaded or played.')
+  }
+
+  const startChristmasSurprise = () => {
+    if (!CHRISTMAS_EDITION_ENABLED || christmasAudioActiveRef.current) return
+    const audio = christmasAudioRef.current
+    if (!audio) return
+
+    christmasAudioActiveRef.current = true
+    setChristmasAudioStatus('')
+    christmasFlybyActiveRef.current = false
+    audio.currentTime = 0
+    audio.volume = 1
+    setIsChristmasAudioPlaying(true)
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    setIsChristmasFlybyActive(false)
+
+    try {
+      const playAttempt = audio.play()
+      if (playAttempt) {
+        void playAttempt
+          .then(() => {
+            if (christmasAudioRef.current !== audio || !christmasAudioActiveRef.current) return
+            christmasFlybyActiveRef.current = !reducedMotion
+            setIsChristmasFlybyActive(!reducedMotion)
+          })
+          .catch((error) => {
+            if (christmasAudioRef.current !== audio || !christmasAudioActiveRef.current) return
+            finishChristmasAudio()
+            setChristmasAudioStatus(
+              error.name === 'NotAllowedError'
+                ? 'Allow audio playback in your browser and try again.'
+                : 'Christmas audio could not be played.'
+            )
+          })
+      } else {
+        christmasFlybyActiveRef.current = !reducedMotion
+        setIsChristmasFlybyActive(!reducedMotion)
+      }
+    } catch {
+      handleChristmasAudioError()
+    }
+  }
+
+  const stopChristmasSurprise = () => {
+    lastTouchTapRef.current = null
+    lastKeyboardActivationRef.current = null
+    finishChristmasAudio()
+  }
+
+  const handleSurprisePointerUp = (event) => {
+    if (event.pointerType !== 'touch') return
+    if (christmasAudioActiveRef.current) {
+      lastTouchTapRef.current = null
+      return
+    }
+
+    const currentTap = {
+      time: performance.now(),
+      x: event.clientX,
+      y: event.clientY,
+    }
+    const previousTap = lastTouchTapRef.current
+    if (
+      previousTap &&
+      currentTap.time - previousTap.time <= CHRISTMAS_DOUBLE_ACTIVATION_DELAY_MS &&
+      Math.hypot(currentTap.x - previousTap.x, currentTap.y - previousTap.y) <=
+        CHRISTMAS_DOUBLE_TAP_MAX_DISTANCE
+    ) {
+      lastTouchTapRef.current = null
+      startChristmasSurprise()
+      return
+    }
+
+    lastTouchTapRef.current = currentTap
+  }
+
+  const handleSurpriseKeyDown = (event) => {
+    if (event.repeat || (event.key !== 'Enter' && event.key !== ' ')) return
+    event.preventDefault()
+
+    const now = performance.now()
+    const previousActivation = lastKeyboardActivationRef.current
+    if (
+      previousActivation?.key === event.key &&
+      now - previousActivation.time <= CHRISTMAS_DOUBLE_ACTIVATION_DELAY_MS
+    ) {
+      lastKeyboardActivationRef.current = null
+      startChristmasSurprise()
+      return
+    }
+
+    lastKeyboardActivationRef.current = { key: event.key, time: now }
+  }
+
+  useEffect(() => () => {
+    const audio = christmasAudioRef.current
+    if (audio) {
+      audio.pause()
+      audio.currentTime = 0
+      audio.volume = 1
+    }
+  }, [])
+
+  useEffect(() => {
+    if (isSensitiveExperience) stopChristmasSurprise()
+  }, [isSensitiveExperience])
 
   useEffect(() => {
     if (isOpen) {
@@ -245,6 +390,49 @@ export default function TechieChatbot({ context = '' }) {
 
   return (
     <div className="techie-chatbot">
+      {CHRISTMAS_EDITION_ENABLED && (
+        <>
+          {isChristmasFlybyActive && (
+            <ChristmasFlyby
+              durationSeconds={CHRISTMAS_FLYBY_DURATION_SECONDS}
+              onComplete={finishChristmasAudio}
+            />
+          )}
+          {!isOpen && !isSensitiveExperience && (
+            <div className="christmas-surprise-widget" role="group" aria-label="Christmas Surprise">
+              <button
+                type="button"
+                className="christmas-surprise-button"
+                onDoubleClick={startChristmasSurprise}
+                onPointerUp={handleSurprisePointerUp}
+                onPointerCancel={() => {
+                  lastTouchTapRef.current = null
+                }}
+                onKeyDown={handleSurpriseKeyDown}
+                disabled={isChristmasAudioPlaying}
+                title="Double-tap for a Christmas Surprise"
+                aria-label="Double-click or double-tap for a Christmas Surprise"
+              >
+                <img src="/Images/santa-face.webp" alt="" />
+              </button>
+              {christmasAudioStatus && (
+                <span className="christmas-surprise-status" role="status">
+                  {christmasAudioStatus}
+                </span>
+              )}
+            </div>
+          )}
+          <audio
+            ref={christmasAudioRef}
+            src="/Images/christmas-flyby.MP3"
+            preload="none"
+            onEnded={handleChristmasAudioEnded}
+            onError={handleChristmasAudioError}
+            aria-hidden="true"
+            tabIndex={-1}
+          />
+        </>
+      )}
       <AnimatePresence>
         {isOpen && (
         <motion.section
@@ -388,9 +576,13 @@ export default function TechieChatbot({ context = '' }) {
         aria-label={isOpen ? 'Close Techie chat' : 'Open Techie chat'}
         aria-expanded={isOpen}
         aria-controls="techie-chat-panel"
-        onClick={() => setIsOpen((current) => !current)}
+        onClick={() => {
+          if (!isOpen && isChristmasAudioPlaying) stopChristmasSurprise()
+          setIsOpen((current) => !current)
+        }}
       >
         {isOpen ? <X size={25} aria-hidden="true" /> : <MessageCircle size={25} aria-hidden="true" />}
+        {CHRISTMAS_EDITION_ENABLED && <span className="christmas-chat-hat" aria-hidden="true"><i /></span>}
       </button>
     </div>
   )

@@ -220,7 +220,10 @@ export default function Navbar() {
     <header className={`fixed top-0 z-50 h-[72px] w-full transition-all duration-300 ${scrolled ? 'border-b border-[var(--border)] bg-[var(--navbar-bg)] backdrop-blur-xl' : 'bg-[var(--bg)]'}`}>
       <div className="container flex h-full items-center justify-between">
         <Link to="/" className="flex shrink-0 items-center gap-2.5" aria-label={`${brandName} home`}>
-          <img src={logo} alt="" className="h-11 w-11 object-contain" />
+          <span className="christmas-logo-wrap">
+            <img src={logo} alt="" className="h-11 w-11 object-contain" />
+            <span className="christmas-logo-hat" aria-hidden="true"><i /></span>
+          </span>
           <span className="hidden text-[15px] font-bold tracking-[-0.02em] text-[var(--foreground)] sm:inline min-[390px]:inline">
             {brandName}
           </span>

@@ -19,6 +19,7 @@ import {
   formatStorePaise,
   getPriceBreakdown
 } from '../lib/storePricing'
+import { ChristmasStoreAccent } from '../components/ChristmasEdition'
 
 function CategoryCard({ category, onSelect }) {
   const [imageFailed, setImageFailed] = useState(false)
@@ -99,6 +100,7 @@ export default function Store() {
         <div className="relative isolate overflow-hidden rounded-[28px] border border-white/10 bg-gradient-to-br from-[#071426] via-[#0d1d34] to-[#081321] text-white shadow-[0_28px_80px_rgba(3,10,23,0.2)]">
 
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_78%_6%,rgba(41,151,255,0.16),transparent_38%)]" />
+          <ChristmasStoreAccent />
 
           <div className="relative grid items-center gap-10 px-6 py-10 sm:px-10 sm:py-14 lg:grid-cols-[1.05fr_0.95fr] lg:gap-12 lg:px-14 lg:py-16">
 

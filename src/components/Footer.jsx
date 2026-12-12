@@ -48,6 +48,7 @@ export default function Footer(){
         <div className="site-footer-brand">
           <Link to="/" className="site-footer-logo-link" aria-label={`${brandName} home`}>
             <img src={logo} alt={brandName} width="224" height="160" loading="lazy" />
+            <span className="christmas-logo-hat" aria-hidden="true"><i /></span>
           </Link>
           <p className="site-footer-tagline">{tagline}</p>
           {typeof footer.description === 'string' && footer.description.trim() && (
