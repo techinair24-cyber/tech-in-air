@@ -20,6 +20,10 @@ import {
   verifyRazorpayWebhookSignature
 } from './storeCheckoutCore.mjs'
 import { CAREER_ADD_ONS } from '../../../src/data/careerServices.js'
+import {
+  getStoreCouponError,
+  hashStoreCouponCustomerEmail
+} from './storeCouponCore.mjs'
 
 function isRecord(value) {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value))
@@ -102,6 +106,9 @@ function createRequestHashInput(order) {
     ...(order.serviceRequirements.length > 0
       ? { serviceRequirements: order.serviceRequirements }
       : {}),
+    ...(order.couponCode
+      ? { couponCode: order.couponCode.toUpperCase() }
+      : {}),
     consentSnapshot: {
       termsVersion: order.consentSnapshot.termsVersion,
       privacyVersion: order.consentSnapshot.privacyVersion,
@@ -109,6 +116,14 @@ function createRequestHashInput(order) {
     },
     items: order.items
   }
+}
+
+function couponQuoteItems(pricing) {
+  return pricing.items.map((item) => ({
+    product_id: item.productId,
+    category_id: item.categoryId,
+    total_price_paise: item.totalPricePaise
+  }))
 }
 
 function razorpayCredentials(env) {
@@ -176,13 +191,12 @@ export async function createOrderHandler({
   authenticatedUser,
   fetchImpl = fetch
 }) {
-  requirePaymentReadiness(env)
-  await checkStoreRateLimit(service, request, 'create-order', 5, 600)
-
   const order = validateStoreOrderPayload(body, {
     products: storeProducts,
     policyVersions: getPolicyVersions(env)
   })
+  if (!order.couponCode) requirePaymentReadiness(env)
+  await checkStoreRateLimit(service, request, 'create-order', 5, 600)
   const idempotencyToken = requireSecretToken(request, 'idempotency-key')
   const accessToken = requireSecretToken(request, 'x-store-order-token')
   if (idempotencyToken === accessToken) {
@@ -195,7 +209,29 @@ export async function createOrderHandler({
     JSON.stringify(canonicalize(createRequestHashInput(order)))
   )
   const pricing = order.pricing
-  const orderData = await rpc(service, 'create_store_order_atomic', {
+  const customerEmailHash = order.couponCode
+    ? await hashStoreCouponCustomerEmail(
+        order.customer.email,
+        env.STORE_COUPON_IDENTITY_SECRET
+      )
+    : null
+  if (order.couponCode && !getStorePaymentReadiness(env).enabled) {
+    const quote = await rpc(service, 'quote_store_coupon', {
+      p_code: order.couponCode,
+      p_items: couponQuoteItems(pricing),
+      p_subtotal_paise: pricing.subtotalPaise,
+      p_customer_user_id: authenticatedUser?.email_confirmed_at
+        ? authenticatedUser.id
+        : null,
+      p_customer_email_hash: customerEmailHash
+    })
+    if (!isRecord(quote) || quote.valid !== true) {
+      throw getStoreCouponError(quote?.code)
+    }
+    if (quote.totalPaise !== 0) requirePaymentReadiness(env)
+  }
+
+  const createOrderArguments = {
     p_idempotency_hash: idempotencyHash,
     p_access_token_hash: accessTokenHash,
     p_request_hash: requestHash,
@@ -209,10 +245,30 @@ export async function createOrderHandler({
     p_items: databaseItems(pricing),
     p_pricing_version: pricing.pricingVersion,
     p_subtotal_paise: pricing.subtotalPaise,
-    p_discount_paise: pricing.discountPaise,
-    p_tax_paise: 0,
-    p_total_paise: pricing.totalPaise
-  })
+    ...(order.couponCode
+      ? {
+          p_coupon_code: order.couponCode,
+          p_customer_user_id: authenticatedUser?.email_confirmed_at
+            ? authenticatedUser.id
+            : null,
+          p_customer_email_hash: customerEmailHash
+        }
+      : {
+          p_discount_paise: pricing.discountPaise,
+          p_tax_paise: 0,
+          p_total_paise: pricing.totalPaise
+        })
+  }
+  const orderData = await rpc(
+    service,
+    order.couponCode
+      ? 'create_store_coupon_order_atomic'
+      : 'create_store_order_atomic',
+    createOrderArguments
+  )
+  if (typeof orderData?.couponError === 'string') {
+    throw getStoreCouponError(orderData.couponError)
+  }
   if (!isRecord(orderData) || typeof orderData.orderNumber !== 'string') {
     throw new StoreCheckoutError('database_unavailable', 'Checkout is temporarily unavailable.', 503)
   }
@@ -248,10 +304,11 @@ export async function createOrderHandler({
     }
   }
 
-  if (
-    authenticatedUser?.id &&
-    typeof authenticatedUser.email_confirmed_at === 'string'
-  ) {
+  async function linkVerifiedCustomerOrder() {
+    if (
+      !authenticatedUser?.id ||
+      typeof authenticatedUser.email_confirmed_at !== 'string'
+    ) return
     const { error: linkError } = await service.rpc(
       'link_store_order_to_verified_customer_service',
       {
@@ -270,16 +327,21 @@ export async function createOrderHandler({
     }
   }
 
+  if (!order.couponCode) await linkVerifiedCustomerOrder()
+
   if (!orderData.created) {
     const status = await rpc(service, 'get_store_order_status', {
       p_order_number: orderData.orderNumber,
       p_access_token_hash: accessTokenHash
     })
-    if (status?.paymentStatus === 'paid') {
+    if (status?.paymentStatus === 'paid' || status?.paymentStatus === 'free') {
+      if (order.couponCode) await linkVerifiedCustomerOrder()
       return {
         orderNumber: orderData.orderNumber,
-        paymentStatus: 'paid',
-        alreadyPaid: true
+        paymentStatus: status.paymentStatus,
+        alreadyPaid: status.paymentStatus === 'paid',
+        alreadyConfirmed: status.paymentStatus === 'free',
+        totalPaise: status.totalPaise
       }
     }
   }
@@ -292,6 +354,45 @@ export async function createOrderHandler({
     }
   }
 
+  if (order.couponCode) {
+    const finalization = await rpc(service, 'finalize_store_coupon_order', {
+      p_order_number: orderData.orderNumber,
+      p_access_token_hash: accessTokenHash,
+      p_request_hash: requestHash,
+      p_customer_user_id: authenticatedUser?.email_confirmed_at
+        ? authenticatedUser.id
+        : null
+    })
+    if (!isRecord(finalization) || finalization.valid !== true) {
+      throw getStoreCouponError(finalization?.couponError)
+    }
+    await linkVerifiedCustomerOrder()
+    if (
+      finalization.paymentStatus === 'free' ||
+      finalization.orderConfirmed === true ||
+      finalization.totalPaise === 0
+    ) {
+      return {
+        orderNumber: orderData.orderNumber,
+        paymentStatus: 'free',
+        orderStatus: 'confirmed',
+        orderConfirmed: true,
+        totalPaise: 0
+      }
+    }
+    if (
+      !Number.isSafeInteger(finalization.totalPaise) ||
+      finalization.totalPaise !== orderData.totalPaise
+    ) {
+      throw new StoreCheckoutError(
+        'coupon_order_mismatch',
+        'The verified coupon total changed. Apply the coupon again.',
+        409
+      )
+    }
+  }
+
+  requirePaymentReadiness(env)
   const attempt = await rpc(service, 'prepare_store_payment_attempt', {
     p_order_number: orderData.orderNumber,
     p_access_token_hash: accessTokenHash,

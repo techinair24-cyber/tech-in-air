@@ -136,6 +136,35 @@ export function notificationEventKey(orderId, eventType, channel) {
   return `${channel}:${orderId}:${eventType}`
 }
 
+/**
+ * @param {{
+ *   eventType: string,
+ *   customerName?: string | null,
+ *   orderNumber?: string | null,
+ *   status?: string | null,
+ *   order?: {
+ *     order_number?: string | null,
+ *     orderNumber?: string,
+ *     payment_status?: string | null,
+ *     paymentStatus?: string,
+ *     order_status?: string | null,
+ *     orderStatus?: string,
+ *     currency?: string | null,
+ *     total_paise?: number | null,
+ *     totalPaise?: number,
+ *     subtotal_paise?: number | null,
+ *     subtotalPaise?: number,
+ *     discount_paise?: number | null,
+ *     discountPaise?: number,
+ *     coupon_code?: string | null,
+ *     couponCode?: string,
+ *     customer_requirements?: string | null,
+ *     customerRequirements?: string
+ *   } | null,
+ *   items?: Array<Record<string, unknown>>,
+ *   refundAmountPaise?: number | null
+ * }} params
+ */
 export function buildTextEmailTemplate({
   eventType,
   customerName,
@@ -156,6 +185,12 @@ export function buildTextEmailTemplate({
   const orderStatus = order?.order_status || order?.orderStatus
   const currency = order?.currency || 'INR'
   const total = formatAmount(order?.total_paise ?? order?.totalPaise, currency)
+  const subtotal = formatAmount(order?.subtotal_paise ?? order?.subtotalPaise, currency)
+  const discount = formatAmount(order?.discount_paise ?? order?.discountPaise, currency)
+  const couponCode = order?.coupon_code || order?.couponCode
+  const paymentStatusLabel = paymentStatus === 'free'
+    ? 'No payment due (fully discounted)'
+    : statusLabel(paymentStatus || status)
   const requirement = order?.customer_requirements || order?.customerRequirements
   const safeItems = Array.isArray(items) ? items : []
   const itemLines = safeItems.map((item) => {
@@ -169,8 +204,10 @@ export function buildTextEmailTemplate({
   })
   const details = []
   if (number) details.push(`Order: ${number}`)
-  if (paymentStatus || status) details.push(`Payment status: ${statusLabel(paymentStatus || status)}`)
+  if (paymentStatus || status) details.push(`Payment status: ${paymentStatusLabel}`)
   if (orderStatus) details.push(`Order status: ${statusLabel(orderStatus)}`)
+  if (subtotal && couponCode) details.push(`Original subtotal: ${subtotal}`)
+  if (discount && couponCode) details.push(`Coupon ${couponCode} discount: ${discount}`)
   if (total) details.push(`Order total: ${total}`)
   if (refundAmountPaise != null) {
     const refundAmount = formatAmount(refundAmountPaise, currency)
@@ -208,8 +245,10 @@ export function buildTextEmailTemplate({
   const htmlDetails = number ? `
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin:22px 0">
       <tr><td style="padding:8px 0;color:#68758a">Order number</td><td align="right" style="padding:8px 0;font-weight:700;color:#17233b">${escapeHtml(number)}</td></tr>
-      ${paymentStatus || status ? `<tr><td style="padding:8px 0;color:#68758a">Payment status</td><td align="right" style="padding:8px 0;color:#17233b">${escapeHtml(statusLabel(paymentStatus || status))}</td></tr>` : ''}
+      ${paymentStatus || status ? `<tr><td style="padding:8px 0;color:#68758a">Payment status</td><td align="right" style="padding:8px 0;color:#17233b">${escapeHtml(paymentStatusLabel)}</td></tr>` : ''}
       ${orderStatus ? `<tr><td style="padding:8px 0;color:#68758a">Order status</td><td align="right" style="padding:8px 0;color:#17233b">${escapeHtml(statusLabel(orderStatus))}</td></tr>` : ''}
+      ${subtotal && couponCode ? `<tr><td style="padding:8px 0;color:#68758a">Original subtotal</td><td align="right" style="padding:8px 0;color:#17233b">${escapeHtml(subtotal)}</td></tr>` : ''}
+      ${discount && couponCode ? `<tr><td style="padding:8px 0;color:#68758a">Coupon ${escapeHtml(couponCode)} discount</td><td align="right" style="padding:8px 0;color:#17233b">${escapeHtml(discount)}</td></tr>` : ''}
       ${total ? `<tr><td style="padding:8px 0;color:#68758a">Order total</td><td align="right" style="padding:8px 0;font-weight:700;color:#17233b">${escapeHtml(total)}</td></tr>` : ''}
       ${refundAmountPaise != null ? `<tr><td style="padding:8px 0;color:#68758a">Refund amount</td><td align="right" style="padding:8px 0;color:#17233b">${escapeHtml(formatAmount(refundAmountPaise, currency))}</td></tr>` : ''}
       ${htmlItems ? `<tr><td colspan="2" style="padding-top:10px"><strong style="color:#17233b">Items</strong></td></tr>${htmlItems}` : ''}

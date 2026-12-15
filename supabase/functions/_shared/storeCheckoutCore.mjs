@@ -51,6 +51,7 @@ export function validateStoreCustomer(body, policyVersions = {}) {
       'additionalRequirements',
       'serviceRequirements',
       'deferPayment',
+      'couponCode',
       'consent',
       'items'
     ],
@@ -109,6 +110,15 @@ export function validateStoreCustomer(body, policyVersions = {}) {
     typeof body.deferPayment !== 'boolean'
   ) {
     throw new StoreCheckoutError('invalid_request', 'Checkout details are invalid.')
+  }
+  const rawCouponCode = body.couponCode === undefined ? '' : body.couponCode
+  if (
+    typeof rawCouponCode !== 'string' ||
+    rawCouponCode.trim().length > 32 ||
+    (rawCouponCode.trim() !== '' &&
+      !/^[A-Za-z0-9][A-Za-z0-9_-]{2,31}$/.test(rawCouponCode.trim()))
+  ) {
+    throw new StoreCheckoutError('invalid_coupon', 'Enter a valid coupon code.')
   }
   const rawServiceRequirements = body.serviceRequirements === undefined
     ? []
@@ -169,6 +179,7 @@ export function validateStoreCustomer(body, policyVersions = {}) {
     additionalRequirements: additionalRequirements.trim(),
     serviceRequirements,
     deferPayment: body.deferPayment === true,
+    couponCode: rawCouponCode.trim() || null,
     consentSnapshot: {
       termsAccepted: true,
       privacyAccepted: true,
@@ -245,7 +256,7 @@ function constantTimeEqual(first, second) {
   return difference === 0
 }
 
-async function hmacSha256Hex(secret, message) {
+export async function hmacSha256Hex(secret, message) {
   const key = await crypto.subtle.importKey(
     'raw',
     new TextEncoder().encode(secret),

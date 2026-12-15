@@ -1,10 +1,28 @@
 project_id = "tech-in-air-main"
 
-[functions.store-customer-documents]
-verify_jwt = true
+[functions.store-create-order]
+verify_jwt = false
+
+[functions.store-verify-payment]
+verify_jwt = false
 
 [functions.store-payment-webhook]
 verify_jwt = false
+
+[functions.store-order-status]
+verify_jwt = false
+
+[functions.store-payment-status]
+verify_jwt = false
+
+[functions.store-customer-documents]
+verify_jwt = false
+
+[functions.store-validate-coupon]
+verify_jwt = false
+
+[functions.store-coupon-admin]
+verify_jwt = true
 
 [functions.store-process-notifications]
 verify_jwt = true

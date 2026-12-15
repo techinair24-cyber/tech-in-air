@@ -74,8 +74,12 @@ async function digestEntries(entries) {
   ).join('')
 }
 
-export async function getCheckoutAttemptTokens(items) {
-  const fingerprint = await digestEntries(items)
+export async function getCheckoutAttemptTokens(items, couponCode = '') {
+  const fingerprint = await digestEntries(
+    couponCode
+      ? { items, couponCode: couponCode.trim().toUpperCase() }
+      : items
+  )
   const storageKey = `tia-store-checkout-v1:${fingerprint}`
 
   let existing
@@ -106,7 +110,7 @@ export async function getCheckoutAttemptTokens(items) {
     accessToken: randomToken()
   }
   if (tokens.idempotencyKey === tokens.accessToken) {
-    return getCheckoutAttemptTokens(items)
+    return getCheckoutAttemptTokens(items, couponCode)
   }
   try {
     sessionStorage.setItem(storageKey, JSON.stringify(tokens))

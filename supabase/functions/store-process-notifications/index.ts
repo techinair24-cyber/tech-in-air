@@ -11,10 +11,14 @@ import { sendGmailEmail } from '../_shared/gmailProvider.mjs'
 type NotificationOrder = {
   order_number: string
   customer_name: string
+  customer_email: string
   payment_status: string
   order_status: string
   currency: string
   total_paise: number
+  subtotal_paise: number
+  discount_paise: number
+  coupon_code: string | null
   customer_requirements: string | null
 }
 
@@ -128,79 +132,88 @@ Deno.serve(async (request) => {
     let errorCode: string | null = null
 
     if (item.channel === 'email') {
-      if (!item.customer_id) {
-        errorCode = 'email_customer_unavailable'
-      } else {
-        const { data: customer, error: customerError } = await service
+      let customer: { full_name: string | null } | null = null
+      let customerError = false
+      let authError = false
+      let recipient: string | null = null
+      if (item.customer_id) {
+        const customerResult = await service
           .from('customer_profiles')
           .select('full_name')
           .eq('id', item.customer_id)
           .maybeSingle()
-        const { data: authData, error: authError } = await service.auth.admin.getUserById(item.customer_id)
-        const recipient = authData?.user?.email
-        let order: NotificationOrder | null = null
-        let items: Array<Record<string, unknown>> = []
-        let refundAmountPaise: number | null = null
-        let orderError = false
-        let itemsError = false
-        let paymentError = false
+        customer = customerResult.data
+        customerError = Boolean(customerResult.error)
+        const authResult = await service.auth.admin.getUserById(item.customer_id)
+        recipient = authResult.data?.user?.email || null
+        authError = Boolean(authResult.error)
+      }
 
-        if (item.order_id) {
-          const orderResult = await service
-            .from('store_orders')
-            .select('order_number,customer_name,payment_status,order_status,currency,total_paise,customer_requirements')
-            .eq('id', item.order_id)
-            .maybeSingle()
-          order = orderResult.data
-          orderError = Boolean(orderResult.error)
+      let order: NotificationOrder | null = null
+      let items: Array<Record<string, unknown>> = []
+      let refundAmountPaise: number | null = null
+      let orderError = false
+      let itemsError = false
+      let paymentError = false
 
-          const itemsResult = await service
-            .from('store_order_items')
-            .select('product_name,quantity,total_price_paise')
-            .eq('order_id', item.order_id)
-            .order('created_at', { ascending: true })
-          items = itemsResult.data || []
-          itemsError = Boolean(itemsResult.error)
+      if (item.order_id) {
+        const orderResult = await service
+          .from('store_orders')
+          .select('order_number,customer_name,customer_email,payment_status,order_status,currency,total_paise,subtotal_paise,discount_paise,coupon_code,customer_requirements')
+          .eq('id', item.order_id)
+          .maybeSingle()
+        order = orderResult.data
+        orderError = Boolean(orderResult.error)
 
-          const paymentResult = await service
-            .from('store_payments')
-            .select('refunded_amount_paise')
-            .eq('order_id', item.order_id)
-            .order('created_at', { ascending: false })
-            .limit(1)
-            .maybeSingle()
-          refundAmountPaise = paymentResult.data?.refunded_amount_paise ?? null
-          paymentError = Boolean(paymentResult.error)
-        }
+        if (!item.customer_id) recipient = order?.customer_email || null
 
-        const template = buildTextEmailTemplate({
-          eventType: item.event_type,
-          customerName: customer?.full_name || order?.customer_name,
-          order: order || null,
-          items,
-          refundAmountPaise
+        const itemsResult = await service
+          .from('store_order_items')
+          .select('product_name,quantity,total_price_paise')
+          .eq('order_id', item.order_id)
+          .order('created_at', { ascending: true })
+        items = itemsResult.data || []
+        itemsError = Boolean(itemsResult.error)
+
+        const paymentResult = await service
+          .from('store_payments')
+          .select('refunded_amount_paise')
+          .eq('order_id', item.order_id)
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle()
+        refundAmountPaise = paymentResult.data?.refunded_amount_paise ?? null
+        paymentError = Boolean(paymentResult.error)
+      }
+
+      const template = buildTextEmailTemplate({
+        eventType: item.event_type,
+        customerName: customer?.full_name || order?.customer_name,
+        order: order || null,
+        items,
+        refundAmountPaise
+      })
+      if (!recipient ||
+          (item.customer_id && (customerError || authError || !customer)) ||
+          orderError || (item.order_id && !order) ||
+          itemsError || paymentError || !template) {
+        errorCode = !template ? 'email_template_unavailable' : 'email_data_unavailable'
+      } else {
+        const delivery = await sendGmailEmail({
+          to: recipient,
+          subject: template.subject,
+          text: template.text,
+          html: template.html,
+          env: {
+            GMAIL_CLIENT_ID: Deno.env.get('GMAIL_CLIENT_ID'),
+            GMAIL_CLIENT_SECRET: Deno.env.get('GMAIL_CLIENT_SECRET'),
+            GMAIL_REFRESH_TOKEN: Deno.env.get('GMAIL_REFRESH_TOKEN'),
+            GMAIL_SENDER_EMAIL: Deno.env.get('GMAIL_SENDER_EMAIL')
+          }
         })
-        if (customerError || authError || !customer || !recipient ||
-            orderError || (item.order_id && !order) ||
-            itemsError || paymentError || !template) {
-          errorCode = !template ? 'email_template_unavailable' : 'email_data_unavailable'
-        } else {
-          const delivery = await sendGmailEmail({
-            to: recipient,
-            subject: template.subject,
-            text: template.text,
-            html: template.html,
-            env: {
-              GMAIL_CLIENT_ID: Deno.env.get('GMAIL_CLIENT_ID'),
-              GMAIL_CLIENT_SECRET: Deno.env.get('GMAIL_CLIENT_SECRET'),
-              GMAIL_REFRESH_TOKEN: Deno.env.get('GMAIL_REFRESH_TOKEN'),
-              GMAIL_SENDER_EMAIL: Deno.env.get('GMAIL_SENDER_EMAIL')
-            }
-          })
-          sent = delivery.ok
-          providerMessageId = delivery.ok ? delivery.messageId : null
-          errorCode = delivery.ok ? null : delivery.errorCode
-        }
+        sent = delivery.ok
+        providerMessageId = delivery.ok ? delivery.messageId : null
+        errorCode = delivery.ok ? null : (delivery.errorCode ?? null)
       }
     } else {
       const token = Deno.env.get('WHATSAPP_ACCESS_TOKEN')
@@ -211,7 +224,10 @@ Deno.serve(async (request) => {
         .select('full_name,mobile_phone')
         .eq('id', item.customer_id)
         .maybeSingle()
-      const templateName = NOTIFICATION_EVENT_TEMPLATES[item.event_type]?.whatsappTemplate
+      const templateName =
+        NOTIFICATION_EVENT_TEMPLATES[
+          item.event_type as keyof typeof NOTIFICATION_EVENT_TEMPLATES
+        ]?.whatsappTemplate
       if (!token || !phoneNumberId || !customer?.mobile_phone || !templateName) {
         errorCode = 'whatsapp_configuration_incomplete'
       } else {

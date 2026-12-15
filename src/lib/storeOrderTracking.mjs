@@ -1,6 +1,6 @@
 const orderStatusLabels = Object.freeze({
   pending_payment: 'Awaiting payment',
-  confirmed: 'Payment confirmed',
+  confirmed: 'Order confirmed',
   requirements_received: 'Order received and requirements received',
   accepted: 'Order accepted',
   in_progress: 'Work in progress',
@@ -14,6 +14,7 @@ const paymentStatusLabels = Object.freeze({
   pending: 'Payment pending',
   authorized: 'Payment authorized',
   paid: 'Paid',
+  free: 'No payment due (fully discounted)',
   failed: 'Payment failed',
   partially_refunded: 'Partially refunded',
   refunded: 'Refunded'
@@ -47,7 +48,7 @@ export function buildStoreOrderTimeline(order) {
   if (
     !order ||
     order.paymentReconciliationRequired !== false ||
-    !['paid', 'partially_refunded'].includes(order.paymentStatus) ||
+    !['paid', 'free', 'partially_refunded'].includes(order.paymentStatus) ||
     order.orderStatus === 'pending_payment' ||
     order.orderStatus === 'cancelled'
   ) return []

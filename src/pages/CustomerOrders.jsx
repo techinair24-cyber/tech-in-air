@@ -77,6 +77,8 @@ export default function CustomerOrders() {
               <div><dt className="text-[var(--muted)]">Payment</dt><dd className="mt-1 font-semibold capitalize">{statusLabel(detail.paymentStatus)}</dd></div>
               <div><dt className="text-[var(--muted)]">Fulfillment</dt><dd className="mt-1 font-semibold capitalize">{statusLabel(detail.orderStatus)}</dd></div>
               {Number.isSafeInteger(detail.totalPaise) && <div><dt className="text-[var(--muted)]">Order total</dt><dd className="mt-1 font-semibold">{formatStorePaise(detail.totalPaise)}</dd></div>}
+              {Number.isSafeInteger(detail.subtotalPaise) && <div><dt className="text-[var(--muted)]">Original subtotal</dt><dd className="mt-1 font-semibold">{formatStorePaise(detail.subtotalPaise)}</dd></div>}
+              {Number.isSafeInteger(detail.discountPaise) && detail.discountPaise > 0 && <div><dt className="text-[var(--muted)]">Promotional discount{detail.couponCode ? ` · ${detail.couponCode}` : ''}</dt><dd className="mt-1 font-semibold">−{formatStorePaise(detail.discountPaise)}</dd></div>}
               {detail.deliveryMethod && <div><dt className="text-[var(--muted)]">Delivery method</dt><dd className="mt-1 font-semibold capitalize">{statusLabel(detail.deliveryMethod)}</dd></div>}
               {detail.createdAt && <div><dt className="text-[var(--muted)]">Order date</dt><dd className="mt-1 font-semibold">{formatDate(detail.createdAt)}</dd></div>}
               {detail.deliveredAt && <div><dt className="text-[var(--muted)]">Delivered</dt><dd className="mt-1 font-semibold">{formatDate(detail.deliveredAt)}</dd></div>}
@@ -95,7 +97,7 @@ export default function CustomerOrders() {
     )
   }
 
-  const statuses = [['all','All Orders'],['pending_payment','Pending Payment'],['paid','Paid'],['in_progress','In Progress'],['ready_for_delivery','Ready for Delivery'],['delivered','Delivered'],['completed','Completed'],['cancelled','Cancelled'],['refunded','Refunded']]
+  const statuses = [['all','All Orders'],['pending_payment','Pending Payment'],['paid','Paid'],['free','Fully Discounted'],['in_progress','In Progress'],['ready_for_delivery','Ready for Delivery'],['delivered','Delivered'],['completed','Completed'],['cancelled','Cancelled'],['refunded','Refunded']]
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">
       <h1 className="text-3xl font-bold">My Orders</h1>

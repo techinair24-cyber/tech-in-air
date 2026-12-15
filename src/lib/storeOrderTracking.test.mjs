@@ -9,7 +9,7 @@ import {
 test('maps each existing order status to its customer-facing label', () => {
   const statuses = [
     ['pending_payment', 'Awaiting payment'],
-    ['confirmed', 'Payment confirmed'],
+    ['confirmed', 'Order confirmed'],
     ['requirements_received', 'Order received and requirements received'],
     ['accepted', 'Order accepted'],
     ['in_progress', 'Work in progress'],
@@ -24,6 +24,7 @@ test('maps each existing order status to its customer-facing label', () => {
   }
   assert.equal(getStoreOrderStatusLabel('unknown'), 'Order status unavailable')
   assert.equal(getStorePaymentStatusLabel('partially_refunded'), 'Partially refunded')
+  assert.equal(getStorePaymentStatusLabel('free'), 'No payment due (fully discounted)')
 })
 
 test('shows only recorded progress and supported timestamps', () => {
@@ -94,4 +95,15 @@ test('keeps progress visible for a partial refund when reconciliation is clear',
   })
 
   assert.deepEqual(timeline.map(({ status }) => status), ['in_progress'])
+})
+
+test('shows fulfillment progress for a confirmed fully discounted order', () => {
+  const timeline = buildStoreOrderTimeline({
+    paymentReconciliationRequired: false,
+    paymentStatus: 'free',
+    orderStatus: 'confirmed',
+    statusEvents: [{ status: 'confirmed', createdAt: '2026-01-04T03:04:05.000Z' }]
+  })
+
+  assert.deepEqual(timeline.map(({ status }) => status), ['confirmed'])
 })

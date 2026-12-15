@@ -268,6 +268,167 @@ test('deferred and payment stages reuse the same idempotent internal order', asy
   assert.equal(createCalls[0].args.p_request_hash, createCalls[1].args.p_request_hash)
 })
 
+test('confirms a fully discounted coupon order only after its deferred stage without creating payment', async () => {
+  let createCount = 0
+  const service = mockService({
+    create_store_coupon_order_atomic: () => ({
+      ...internalOrder(createCount++ === 0),
+      totalPaise: 0,
+      couponCode: 'Dt2418'
+    }),
+    get_store_order_status: () => ({ paymentStatus: 'pending', orderNumber }),
+    finalize_store_coupon_order: () => ({
+      valid: true,
+      couponApplied: true,
+      orderConfirmed: true,
+      paymentStatus: 'free',
+      orderStatus: 'confirmed',
+      totalPaise: 0,
+      orderNumber
+    })
+  })
+  const body = customerPayload({
+    couponCode: 'Dt2418',
+    deferPayment: true
+  })
+  const deferred = await createOrderHandler({
+    request: request(validHeaders()),
+    body,
+    env: { ...enabledEnv, STORE_COUPON_IDENTITY_SECRET: 'synthetic-local-test-secret-with-at-least-32-chars' },
+    service,
+    fetchImpl: async () => { throw new Error('Zero-value orders must not contact a payment provider.') }
+  })
+  const confirmed = await createOrderHandler({
+    request: request(validHeaders()),
+    body: { ...body, deferPayment: false },
+    env: { ...enabledEnv, STORE_COUPON_IDENTITY_SECRET: 'synthetic-local-test-secret-with-at-least-32-chars' },
+    service,
+    fetchImpl: async () => { throw new Error('Zero-value orders must not contact a payment provider.') }
+  })
+
+  assert.equal(deferred.paymentDeferred, true)
+  assert.equal(confirmed.paymentStatus, 'free')
+  assert.equal(confirmed.orderConfirmed, true)
+  assert.equal(createCount, 2)
+  const creates = service.calls.filter((call) => call.name === 'create_store_coupon_order_atomic')
+  assert.equal(creates[0].args.p_coupon_code, 'Dt2418')
+  assert.equal(creates[0].args.p_subtotal_paise, 9900)
+  assert.equal(creates[0].args.p_idempotency_hash, creates[1].args.p_idempotency_hash)
+  assert.equal(creates[0].args.p_request_hash, creates[1].args.p_request_hash)
+  assert.equal(
+    service.calls.some((call) => call.name === 'prepare_store_payment_attempt'),
+    false
+  )
+})
+
+test('creates a Razorpay order for the backend-confirmed partial coupon total', async () => {
+  const service = mockService({
+    create_store_coupon_order_atomic: () => ({
+      ...internalOrder(),
+      totalPaise: 5000,
+      couponCode: 'PARTIAL'
+    }),
+    finalize_store_coupon_order: () => ({
+      valid: true,
+      couponApplied: true,
+      orderConfirmed: false,
+      paymentStatus: 'pending',
+      totalPaise: 5000,
+      orderNumber
+    }),
+    prepare_store_payment_attempt: () => ({
+      ...paymentAttempt(),
+      amountPaise: 5000
+    }),
+    attach_store_razorpay_order: () => ({ razorpayOrderId: 'order_abc123' })
+  })
+
+  const result = await createOrderHandler({
+    request: request(validHeaders()),
+    body: customerPayload({ couponCode: 'PARTIAL' }),
+    env: { ...enabledEnv, STORE_COUPON_IDENTITY_SECRET: 'synthetic-local-test-secret-with-at-least-32-chars' },
+    service,
+    fetchImpl: async (_url, options) => {
+      assert.equal(JSON.parse(options.body).amount, 5000)
+      return new Response(JSON.stringify({
+        id: 'order_abc123',
+        amount: 5000,
+        currency: 'INR',
+        receipt: 'TIA-receipt123',
+        status: 'created'
+      }), { status: 200 })
+    }
+  })
+
+  assert.equal(result.amountPaise, 5000)
+  assert.equal(result.razorpayOrderId, 'order_abc123')
+  const finalization = service.calls.find((call) => call.name === 'finalize_store_coupon_order')
+  assert.equal(finalization.args.p_customer_user_id, null)
+  assert.equal(
+    service.calls.some((call) => call.name === 'create_store_order_atomic'),
+    false
+  )
+})
+
+test('binds coupon reservations and order ownership to a verified customer account', async () => {
+  const customerId = '123e4567-e89b-42d3-a456-426614174002'
+  const service = mockService({
+    create_store_coupon_order_atomic: () => ({
+      ...internalOrder(),
+      totalPaise: 5000,
+      couponCode: 'PARTIAL'
+    }),
+    finalize_store_coupon_order: () => ({
+      valid: true,
+      couponApplied: true,
+      orderConfirmed: false,
+      paymentStatus: 'pending',
+      totalPaise: 5000,
+      orderNumber
+    }),
+    link_store_order_to_verified_customer_service: () => true,
+    prepare_store_payment_attempt: () => ({
+      ...paymentAttempt(),
+      amountPaise: 5000
+    }),
+    attach_store_razorpay_order: () => ({ razorpayOrderId: 'order_abc123' })
+  })
+
+  await createOrderHandler({
+    request: request(validHeaders()),
+    body: customerPayload({ couponCode: 'PARTIAL' }),
+    env: {
+      ...enabledEnv,
+      STORE_COUPON_IDENTITY_SECRET: 'synthetic-local-test-secret-with-at-least-32-chars'
+    },
+    service,
+    authenticatedUser: {
+      id: customerId,
+      email_confirmed_at: '2026-12-12T00:00:00.000Z'
+    },
+    fetchImpl: async () => new Response(JSON.stringify({
+      id: 'order_abc123',
+      amount: 5000,
+      currency: 'INR',
+      receipt: 'TIA-receipt123',
+      status: 'created'
+    }), { status: 200 })
+  })
+
+  const orderCreate = service.calls.find(
+    (call) => call.name === 'create_store_coupon_order_atomic'
+  )
+  const finalization = service.calls.find(
+    (call) => call.name === 'finalize_store_coupon_order'
+  )
+  assert.equal(orderCreate.args.p_customer_user_id, customerId)
+  assert.equal(finalization.args.p_customer_user_id, customerId)
+  assert.equal(
+    service.calls.some((call) => call.name === 'link_store_order_to_verified_customer_service'),
+    true
+  )
+})
+
 test('guest checkout saves optional notes against the selected service without an account link', async () => {
   const service = mockService({
     create_store_order_atomic: () => internalOrder(),

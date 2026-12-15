@@ -1,4 +1,4 @@
-import { createClient } from 'npm:@supabase/supabase-js@2'
+import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import {
   getCorsHeaders,
   getStoreCheckoutAllowedOrigins,
@@ -7,6 +7,8 @@ import {
 import { StoreCheckoutError, parseJsonObject } from './storeCheckoutCore.mjs'
 
 const allowedOrigins = getStoreCheckoutAllowedOrigins(Deno.env.get('STORE_ALLOWED_ORIGINS'))
+
+type StoreServiceClient = SupabaseClient<any, any, any, any, any>
 
 const allowedHeaders = [
   'authorization',
@@ -48,11 +50,12 @@ function readEnvironment() {
     STORE_TERMS_POLICY_VERSION: Deno.env.get('STORE_TERMS_POLICY_VERSION'),
     STORE_PRIVACY_POLICY_VERSION: Deno.env.get('STORE_PRIVACY_POLICY_VERSION'),
     STORE_CANCEL_REFUND_POLICY_VERSION: Deno.env.get('STORE_CANCEL_REFUND_POLICY_VERSION'),
-    STORE_CHECKOUT_SCHEMA_READY: Deno.env.get('STORE_CHECKOUT_SCHEMA_READY')
+    STORE_CHECKOUT_SCHEMA_READY: Deno.env.get('STORE_CHECKOUT_SCHEMA_READY'),
+    STORE_COUPON_IDENTITY_SECRET: Deno.env.get('STORE_COUPON_IDENTITY_SECRET')
   }
 }
 
-function getServiceClient(env) {
+function getServiceClient(env: Record<string, string | undefined>): StoreServiceClient {
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
     throw new StoreCheckoutError('service_not_configured', 'Checkout is temporarily unavailable.', 503)
   }
@@ -92,7 +95,7 @@ export async function runStoreFunction(
   request: Request,
   handler: (context: {
     env: Record<string, string | undefined>,
-    service?: ReturnType<typeof createClient>,
+    service?: StoreServiceClient,
     body?: Record<string, unknown>,
     rawBody?: string,
     request: Request,
@@ -120,7 +123,7 @@ export async function runStoreFunction(
   const env = readEnvironment()
   let context: {
     env: Record<string, string | undefined>,
-    service?: ReturnType<typeof createClient>,
+    service?: StoreServiceClient,
     body?: Record<string, unknown>,
     rawBody?: string,
     request: Request,

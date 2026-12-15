@@ -8,7 +8,9 @@ import {
   Lock,
   PackageCheck,
   ShoppingBag,
-  FileText
+  FileText,
+  Tag,
+  X
 } from 'lucide-react'
 
 import { useStore } from '../context/StoreContext'
@@ -339,6 +341,10 @@ export default function StoreCheckout() {
   const [checkoutStatus, setCheckoutStatus] = useState('')
   const [errorMessage, setErrorMessage] = useState('')
   const [isBusy, setIsBusy] = useState(false)
+  const [couponCodeInput, setCouponCodeInput] = useState('')
+  const [appliedCouponState, setAppliedCouponState] = useState(null)
+  const [couponFeedback, setCouponFeedback] = useState({ message: '', error: false })
+  const [couponLoading, setCouponLoading] = useState(false)
   const [documentOrderNumber, setDocumentOrderNumber] = useState('')
   const [uploadDecisionRequired, setUploadDecisionRequired] = useState(false)
   const checkoutInFlight = useRef(false)
@@ -355,15 +361,22 @@ export default function StoreCheckout() {
   const singleEntryKey = location.state?.checkoutScope === 'single'
     ? location.state.checkoutEntryKey
     : null
-  const checkoutProducts = singleEntryKey
-    ? cartProducts.filter((product) =>
-        getStoreEntryKey(product.cartEntry) === singleEntryKey
-      )
-    : cartProducts
+  const checkoutProducts = useMemo(
+    () => singleEntryKey
+      ? cartProducts.filter((product) =>
+          getStoreEntryKey(product.cartEntry) === singleEntryKey
+        )
+      : cartProducts,
+    [cartProducts, singleEntryKey]
+  )
   const hasMissingItems = singleEntryKey
     ? checkoutProducts.length !== 1
     : cart.length !== cartProducts.length
-  const checkoutItems = checkoutProducts.map(makeCheckoutItem)
+  const checkoutItems = useMemo(
+    () => checkoutProducts.map(makeCheckoutItem),
+    [checkoutProducts]
+  )
+  const checkoutItemsFingerprint = JSON.stringify(checkoutItems)
   const serviceRequirements = makeServiceRequirements(checkoutProducts)
   const [supportingDocuments, setSupportingDocuments] = useState(() =>
     makeSupportingDocuments(checkoutProducts, getCartDocumentFileRecord)
@@ -395,6 +408,30 @@ export default function StoreCheckout() {
     }
   }, [checkoutItems, hasMissingItems])
   const pricing = checkoutPricing?.value || null
+  const currentCustomerEmail = customer.email.trim().toLowerCase()
+  const appliedCoupon = appliedCouponState &&
+    appliedCouponState.itemsFingerprint === checkoutItemsFingerprint &&
+    appliedCouponState.customerEmail === currentCustomerEmail
+      ? appliedCouponState.coupon
+      : null
+  const payablePaise = pricing
+    ? Math.max(0, pricing.subtotalPaise - (appliedCoupon?.discountPaise || 0))
+    : null
+  const isZeroPayable = payablePaise === 0 && Boolean(appliedCoupon)
+
+  useEffect(() => {
+    if (
+      appliedCouponState &&
+      (appliedCouponState.itemsFingerprint !== checkoutItemsFingerprint ||
+        appliedCouponState.customerEmail !== currentCustomerEmail)
+    ) {
+      setAppliedCouponState(null)
+      setCouponFeedback({
+        message: 'Your cart or checkout email changed. Apply the coupon again to refresh eligibility.',
+        error: false
+      })
+    }
+  }, [appliedCouponState, checkoutItemsFingerprint, currentCustomerEmail])
 
   useEffect(() => {
     let active = true
@@ -437,6 +474,74 @@ export default function StoreCheckout() {
         ? { whatsapp: value }
         : {})
     }))
+  }
+
+  async function applyCoupon(event) {
+    event?.preventDefault()
+    if (couponLoading || !pricing || !couponCodeInput.trim()) return
+    if (!currentCustomerEmail) {
+        setCouponFeedback({
+          message: 'Enter your email address before applying a coupon.',
+          error: true
+        })
+        return
+    }
+
+    setCouponLoading(true)
+    setCouponFeedback({ message: '', error: false })
+    try {
+        const { data, error } = await invokeStoreFunction('store-validate-coupon', {
+          body: {
+            couponCode: couponCodeInput.trim(),
+            email: currentCustomerEmail,
+            items: checkoutItems
+          }
+        })
+        if (error || !data) {
+          throw new Error(data?.error || 'The coupon could not be checked. Try again.')
+        }
+        if (data.valid !== true || !data.coupon) {
+          setAppliedCouponState(null)
+          setCouponFeedback({
+            message: data.message || 'That coupon cannot be applied to this order.',
+            error: true
+          })
+          return
+        }
+        if (
+          data.coupon.subtotalPaise !== pricing.subtotalPaise ||
+          !Number.isSafeInteger(data.coupon.discountPaise) ||
+          data.coupon.discountPaise < 0 ||
+          data.coupon.discountPaise > pricing.subtotalPaise ||
+          data.coupon.totalPaise !== pricing.subtotalPaise - data.coupon.discountPaise
+        ) {
+          throw new Error('The coupon total could not be verified. Apply it again.')
+        }
+        setAppliedCouponState({
+          coupon: data.coupon,
+          itemsFingerprint: checkoutItemsFingerprint,
+          customerEmail: currentCustomerEmail
+        })
+        setCouponCodeInput(data.coupon.code)
+        setCouponFeedback({
+          message: `${data.coupon.code} applied successfully.`,
+          error: false
+        })
+    } catch (error) {
+        setAppliedCouponState(null)
+        setCouponFeedback({
+          message: error?.message || 'The coupon could not be checked. Try again.',
+          error: true
+        })
+    } finally {
+        setCouponLoading(false)
+    }
+  }
+
+  function removeCoupon() {
+    setAppliedCouponState(null)
+    setCouponCodeInput('')
+    setCouponFeedback({ message: 'Coupon removed.', error: false })
   }
 
   async function uploadSupportingDocuments(orderNumber, accessToken) {
@@ -542,7 +647,10 @@ export default function StoreCheckout() {
     setIsBusy(true)
     setErrorMessage('')
     try {
-      const tokens = await getCheckoutAttemptTokens(checkoutItems)
+      const tokens = await getCheckoutAttemptTokens(
+        checkoutItems,
+        appliedCoupon?.code || ''
+      )
       for (const document of failedDocuments) {
         if (!document.documentId || !documentOrderNumber) continue
         const { data, error } = await invokeStoreFunction('store-customer-documents', {
@@ -620,7 +728,11 @@ export default function StoreCheckout() {
       setErrorMessage('Please accept all three policies before continuing.')
       return
     }
-    if (checkoutInFlight.current || !pricing || !availability.enabled) return
+    if (
+      checkoutInFlight.current ||
+      !pricing ||
+      (!availability.enabled && !isZeroPayable)
+    ) return
     checkoutInFlight.current = true
     paymentResponseReceived.current = false
     paymentOutcomeHint.current = null
@@ -640,7 +752,8 @@ export default function StoreCheckout() {
         deliveryMethod,
         serviceRequirements,
         consent,
-        items: checkoutItems
+        items: checkoutItems,
+        ...(appliedCoupon ? { couponCode: appliedCoupon.code } : {})
       }
       const documentIds = supportingDocuments
         .filter((document) => !excludedDocumentIds.current.has(document.id))
@@ -655,7 +768,10 @@ export default function StoreCheckout() {
       if (new Set(documentHashes).size !== documentHashes.length) {
         throw new Error('The same document is selected more than once. Review your cart.')
       }
-      const tokens = await getCheckoutAttemptTokens(checkoutItems)
+      const tokens = await getCheckoutAttemptTokens(
+        checkoutItems,
+        appliedCoupon?.code || ''
+      )
       const { data: orderData, error: orderError } = await invokeStoreFunction('store-create-order', {
         body: { ...requestBody, deferPayment: true },
         headers: {
@@ -674,6 +790,10 @@ export default function StoreCheckout() {
         storeOrderAccessToken(orderData.orderNumber, tokens.accessToken)
       }
       if (orderData.alreadyPaid || orderData.paymentStatus === 'paid') {
+        navigateToOrderStatus(orderData.orderNumber, tokens.accessToken)
+        return
+      }
+      if (orderData.alreadyConfirmed || orderData.paymentStatus === 'free') {
         navigateToOrderStatus(orderData.orderNumber, tokens.accessToken)
         return
       }
@@ -713,7 +833,11 @@ export default function StoreCheckout() {
         return
       }
 
-      setCheckoutStatus('Preparing secure payment…')
+      setCheckoutStatus(
+        isZeroPayable
+          ? 'Confirming your discounted order…'
+          : 'Preparing secure payment…'
+      )
       const { data, error } = await invokeStoreFunction('store-create-order', {
         body: { ...requestBody, deferPayment: false },
         headers: {
@@ -723,6 +847,10 @@ export default function StoreCheckout() {
       })
       if (error || !data) {
         throw new Error(data?.error || 'A secure payment order could not be created.')
+      }
+      if (data.paymentStatus === 'free' || data.orderConfirmed === true) {
+        navigateToOrderStatus(data.orderNumber, tokens.accessToken)
+        return
       }
       if (data.paymentStatus === 'verification_pending') {
         setCheckoutStatus(data.message || 'Payment order status is being reconciled.')
@@ -736,7 +864,7 @@ export default function StoreCheckout() {
       if (
         typeof data.razorpayOrderId !== 'string' ||
         !Number.isSafeInteger(data.amountPaise) ||
-        data.amountPaise !== pricing.totalPaise ||
+        data.amountPaise !== payablePaise ||
         data.currency !== 'INR' ||
         typeof data.keyId !== 'string'
       ) {
@@ -818,7 +946,7 @@ export default function StoreCheckout() {
     }
   }
 
-  const canSubmit = availability.enabled &&
+  const canSubmit = (availability.enabled || isZeroPayable) &&
     consent.termsAccepted &&
     consent.privacyAccepted &&
     consent.cancellationRefundAccepted &&
@@ -1056,18 +1184,103 @@ export default function StoreCheckout() {
               </p>
             )}
 
+            <section className="mt-5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
+              <h3 className="text-sm font-semibold">Coupon code</h3>
+              {appliedCoupon ? (
+                <div className="mt-3 flex items-start justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3">
+                  <div className="flex min-w-0 items-start gap-2">
+                    <Tag size={17} className="mt-0.5 shrink-0 text-emerald-600" aria-hidden="true" />
+                    <div className="min-w-0">
+                      <p className="break-all text-sm font-bold">{appliedCoupon.code}</p>
+                      <p className="mt-1 text-xs text-[var(--muted)]">
+                        {appliedCoupon.discountType === 'percentage'
+                          ? `${(appliedCoupon.discountValue / 100).toFixed(
+                              appliedCoupon.discountValue % 100 === 0 ? 0 : 2
+                            )}% OFF`
+                          : `${formatStorePaise(appliedCoupon.discountValue)} OFF`}
+                        {' · '}
+                        {appliedCoupon.name}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={removeCoupon}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border)] px-2.5 py-1.5 text-xs font-semibold"
+                  >
+                    <X size={14} aria-hidden="true" />
+                    Remove
+                  </button>
+                </div>
+              ) : (
+                <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                  <input
+                    aria-label="Coupon code"
+                    autoComplete="off"
+                    maxLength={32}
+                    value={couponCodeInput}
+                    onChange={(event) => {
+                      setCouponCodeInput(event.target.value)
+                      setCouponFeedback({ message: '', error: false })
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault()
+                        applyCoupon()
+                      }
+                    }}
+                    placeholder="Enter coupon code"
+                    className="min-w-0 flex-1 rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2.5 text-sm uppercase outline-none focus:border-blue-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={applyCoupon}
+                    disabled={couponLoading || !pricing || !couponCodeInput.trim()}
+                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {couponLoading ? 'Checking…' : 'Apply'}
+                  </button>
+                </div>
+              )}
+              {couponFeedback.message && (
+                <p
+                  className={`mt-3 text-xs ${
+                    couponFeedback.error
+                      ? 'text-red-600 dark:text-red-300'
+                      : 'text-emerald-700 dark:text-emerald-300'
+                  }`}
+                  role={couponFeedback.error ? 'alert' : 'status'}
+                  aria-live={couponFeedback.error ? 'assertive' : 'polite'}
+                >
+                  {couponFeedback.message}
+                </p>
+              )}
+            </section>
+
             <div className="my-6 border-t border-[var(--border)]" />
             <dl className="space-y-3 text-sm">
               <div className="flex justify-between gap-4">
-                <dt className="text-[var(--muted)]">Subtotal</dt>
+                <dt className="text-[var(--muted)]">Original subtotal</dt>
                 <dd className="font-semibold">{pricing ? formatStorePaise(pricing.subtotalPaise) : '—'}</dd>
               </div>
+              {appliedCoupon && (
+                <div className="flex justify-between gap-4">
+                  <dt className="text-[var(--muted)]">Coupon {appliedCoupon.code}</dt>
+                  <dd className="font-semibold">
+                    {appliedCoupon.discountType === 'percentage'
+                      ? `${(appliedCoupon.discountValue / 100).toFixed(
+                          appliedCoupon.discountValue % 100 === 0 ? 0 : 2
+                        )}% OFF`
+                      : `${formatStorePaise(appliedCoupon.discountValue)} OFF`}
+                  </dd>
+                </div>
+              )}
               <div className="flex justify-between gap-4">
                 <dt className="text-[var(--muted)]">Discount</dt>
                 <dd className="font-semibold">
                   {pricing
-                    ? pricing.discountPaise > 0
-                      ? `−${formatStorePaise(pricing.discountPaise)}`
+                    ? (appliedCoupon?.discountPaise || pricing.discountPaise) > 0
+                      ? `−${formatStorePaise(appliedCoupon?.discountPaise || pricing.discountPaise)}`
                       : 'None applied'
                     : '—'}
                 </dd>
@@ -1095,22 +1308,28 @@ export default function StoreCheckout() {
             </dl>
             <div className="mt-5 flex items-center justify-between gap-4 border-t border-[var(--border)] pt-5">
               <span className="font-semibold">Total payable</span>
-              <span className="text-2xl font-bold">{pricing ? formatStorePaise(pricing.totalPaise) : '—'}</span>
+              <span className="text-2xl font-bold">{pricing ? formatStorePaise(payablePaise) : '—'}</span>
             </div>
             <p className="mt-2 text-xs leading-5 text-[var(--muted)]">
-              Digital delivery only—no shipping charge. The backend recalculates the final amount; displayed prices are estimates until server confirmation.
+              Digital delivery only—no shipping charge. Coupon eligibility and the final amount are recalculated by the secure backend.
             </p>
           </div>
 
           <div className="rounded-3xl border border-[var(--border)] bg-[var(--card)] p-5 sm:p-7">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="text-xs font-bold uppercase tracking-[0.14em] text-blue-500">04 · Secure payment</p>
-                <h2 className="mt-2 text-xl font-bold">Payment</h2>
+                <p className="text-xs font-bold uppercase tracking-[0.14em] text-blue-500">
+                  {isZeroPayable ? '04 · Order confirmation' : '04 · Secure payment'}
+                </p>
+                <h2 className="mt-2 text-xl font-bold">
+                  {isZeroPayable ? 'Place your order' : 'Payment'}
+                </h2>
               </div>
-              <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm font-bold tracking-tight text-[var(--foreground)]">
-                Razorpay
-              </div>
+              {!isZeroPayable && (
+                <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm font-bold tracking-tight text-[var(--foreground)]">
+                  Razorpay
+                </div>
+              )}
             </div>
             <div
               className={`mt-5 flex items-start gap-3 rounded-2xl border p-4 text-sm ${
@@ -1130,11 +1349,16 @@ export default function StoreCheckout() {
                 {availability.checking
                   ? 'Checking secure payment availability…'
                   : availability.enabled
-                    ? 'Secure payment is available. You will complete payment in Razorpay Checkout.'
-                    : 'Online payments are currently unavailable. You will not be charged.'}
+                    ? isZeroPayable
+                      ? 'Your coupon covers the full order. No payment is due; place the order to confirm it.'
+                      : 'Secure payment is available. You will complete payment in Razorpay Checkout.'
+                    : isZeroPayable
+                      ? 'Your coupon covers the full order. Your order can be confirmed without Razorpay.'
+                      : 'Online payments are currently unavailable. You will not be charged.'}
               </p>
             </div>
-            <div className="mt-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 text-xs leading-5">
+            {!isZeroPayable && (
+              <div className="mt-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 text-xs leading-5">
               <p className="font-semibold">Payment methods</p>
               <p className="mt-1 text-[var(--muted)]">
                 {availability.enabled
@@ -1142,6 +1366,7 @@ export default function StoreCheckout() {
                   : 'Unavailable while online payments are disabled. No payment method is currently offered.'}
               </p>
             </div>
+            )}
             {supportingDocuments.length > 0 && (
               <div className="mt-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
                 <p className="text-sm font-semibold">Supporting document upload status</p>
@@ -1233,20 +1458,26 @@ export default function StoreCheckout() {
               className="mt-5 flex min-h-14 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-4 text-sm font-bold text-white shadow-lg shadow-blue-600/15 transition hover:-translate-y-0.5 hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none disabled:hover:translate-y-0"
             >
               {availability.checking || isBusy
-                ? 'Preparing secure checkout…'
-                : availability.enabled
-                  ? 'Continue to secure payment'
-                  : 'Payments unavailable'}
+                ? (isZeroPayable ? 'Confirming your order…' : 'Preparing secure checkout…')
+                : isZeroPayable
+                  ? 'Place Order'
+                  : availability.enabled
+                    ? 'Continue to secure payment'
+                    : 'Payments unavailable'}
               <ArrowRight size={18} />
             </button>
             <p className="mt-3 text-center text-xs text-[var(--muted)]">
               {availability.checking
-                ? 'Checking payment availability with the backend.'
+                ? isZeroPayable
+                  ? 'No payment is required for this fully discounted order.'
+                  : 'Checking payment availability with the backend.'
                 : availability.enabled
                   ? consent.termsAccepted && consent.privacyAccepted && consent.cancellationRefundAccepted
                     ? 'Your payment details are handled by Razorpay, not stored by Tech in Air.'
                     : 'Accept all three policies above before continuing.'
-                  : availability.reason || 'Payments are not enabled. You will not be charged.'}
+                  : isZeroPayable
+                    ? 'Your order will be confirmed without creating a payment transaction.'
+                    : availability.reason || 'Payments are not enabled. You will not be charged.'}
             </p>
             {(checkoutStatus || errorMessage) && (
               <p
@@ -1264,7 +1495,11 @@ export default function StoreCheckout() {
             )}
             <div className="mt-5 flex items-start gap-3 border-t border-[var(--border)] pt-5 text-xs leading-5 text-[var(--muted)]">
               <Lock size={17} className="mt-0.5 shrink-0 text-blue-500" aria-hidden="true" />
-              <p>Secure payment details are entered directly in Razorpay Checkout. Tech in Air does not store your card or banking credentials.</p>
+              <p>
+                {isZeroPayable
+                  ? 'No Razorpay payment or payment transaction will be created for this fully discounted order.'
+                  : 'Secure payment details are entered directly in Razorpay Checkout. Tech in Air does not store your card or banking credentials.'}
+              </p>
             </div>
           </div>
 

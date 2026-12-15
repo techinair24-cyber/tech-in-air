@@ -70,6 +70,7 @@ function cartEntryFromOrderItem(item) {
 
 function paymentLabel(status) {
   if (status === 'paid') return 'Payment successful'
+  if (status === 'free') return 'No payment due'
   if (status === 'failed') return 'Payment failed'
   if (status === 'authorized') return 'Payment verification in progress'
   if (status === 'pending') return 'Payment confirmation pending'
@@ -153,7 +154,7 @@ export default function StoreOrderConfirmation() {
   }, [loadOrder, refreshKey])
 
   useEffect(() => {
-    if (order?.paymentStatus !== 'paid' || !Array.isArray(order.items)) return
+    if (!['paid', 'free'].includes(order?.paymentStatus) || !Array.isArray(order.items)) return
 
     for (const item of order.items) {
       const target = cartEntryFromOrderItem(item)
@@ -168,6 +169,7 @@ export default function StoreOrderConfirmation() {
   }, [cart, order, removeFromCart])
 
   const isPaid = order?.paymentStatus === 'paid'
+  const isFree = order?.paymentStatus === 'free'
   const isFailed = order?.paymentStatus === 'failed'
   const isFullyRefunded = order?.paymentStatus === 'refunded'
   const isPartiallyRefunded = order?.paymentStatus === 'partially_refunded'
@@ -179,6 +181,7 @@ export default function StoreOrderConfirmation() {
   const orderTimeline = buildStoreOrderTimeline(order)
   const isPending = order &&
     !isPaid &&
+    !isFree &&
     !isFailed &&
     !isRefunded
   const canShowTimeline = trackingResponseReady &&
@@ -205,7 +208,7 @@ export default function StoreOrderConfirmation() {
       : getStoreOrderStatusLabel(order?.orderStatus)
   const statusTone = isOrderCancelled || isReconciliationRequired || isRefunded
     ? 'amber'
-    : isPaid
+    : isPaid || isFree
       ? 'emerald'
       : isPending
         ? 'blue'
@@ -254,7 +257,7 @@ export default function StoreOrderConfirmation() {
             : isCancelled
       ? 'Payment window closed'
       : order
-        ? isPaid
+        ? isPaid || isFree
           ? 'Order confirmed'
           : paymentLabel(order.paymentStatus)
         : 'Order status unavailable'
@@ -266,18 +269,20 @@ export default function StoreOrderConfirmation() {
         ? 'The secure order status confirms a full refund. Fulfilment progress is not shown for fully refunded orders.'
         : isPartiallyRefunded
           ? 'A partial refund has been recorded. The current service status is shown separately; partial refunds do not automatically mean the service was cancelled.'
-          : isPaid
-    ? 'Your payment was confirmed as captured by the secure backend. Your digital service order is confirmed.'
-    : isFailed
-      ? 'The secure backend confirms this payment did not complete. If money was deducted, contact support before trying again.'
-      : isCancelled
-        ? `You closed the payment window. The secure status is ${paymentLabel(order.paymentStatus).toLowerCase()}; closing the window did not mark it as failed.`
-        : isPending && outcomeHint === 'failed'
-          ? 'The payment window reported a failure, but the secure backend has not confirmed a final result. Do not pay again while verification is pending.'
-          : isPending
-            ? 'We are checking payment directly with the payment provider. Do not pay again if money has already been deducted.'
-            : 'This page never treats a URL or browser callback as proof of payment.'
-  const StatusIcon = isPaid && !isOrderCancelled && !isReconciliationRequired && !isRefunded
+          : isFree
+            ? 'Your order was confirmed with a promotional coupon. No payment transaction or payment receipt was created.'
+            : isPaid
+              ? 'Your payment was confirmed as captured by the secure backend. Your digital service order is confirmed.'
+              : isFailed
+                ? 'The secure backend confirms this payment did not complete. If money was deducted, contact support before trying again.'
+                : isCancelled
+                  ? `You closed the payment window. The secure status is ${paymentLabel(order.paymentStatus).toLowerCase()}; closing the window did not mark it as failed.`
+                  : isPending && outcomeHint === 'failed'
+                    ? 'The payment window reported a failure, but the secure backend has not confirmed a final result. Do not pay again while verification is pending.'
+                    : isPending
+                      ? 'We are checking payment directly with the payment provider. Do not pay again if money has already been deducted.'
+                      : 'This page never treats a URL or browser callback as proof of payment.'
+  const StatusIcon = (isPaid || isFree) && !isOrderCancelled && !isReconciliationRequired && !isRefunded
     ? CheckCircle2
     : isFailed
       ? AlertCircle
@@ -344,7 +349,7 @@ export default function StoreOrderConfirmation() {
                   )}
                 </div>
                 <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
-                  <p className="text-xs text-[var(--muted)]">Verified payment status</p>
+                  <p className="text-xs text-[var(--muted)]">Order payment status</p>
                   <p className={`mt-2 inline-flex rounded-full px-2.5 py-1 text-xs font-bold capitalize ${toneClasses.badge}`}>
                     {getStorePaymentStatusLabel(order.paymentStatus)}
                   </p>
@@ -371,10 +376,12 @@ export default function StoreOrderConfirmation() {
                   </>
                 ) : (
                   <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
-                    <p className="text-xs text-[var(--muted)]">Order total</p>
+                    <p className="text-xs text-[var(--muted)]">{isFree ? 'Amount paid' : 'Order total'}</p>
                     <p className="mt-2 text-lg font-bold">{formatStorePaise(order.totalPaise)}</p>
                     <p className="mt-1 text-xs text-[var(--muted)]">
-                      This amount is not confirmed as paid.
+                      {isFree
+                        ? 'The full eligible order value was covered by the promotional coupon.'
+                        : 'This amount is not confirmed as paid.'}
                     </p>
                   </div>
                 )}
@@ -490,10 +497,32 @@ export default function StoreOrderConfirmation() {
                     <ShoppingBag size={19} aria-hidden="true" />
                   </span>
                   <div>
-                    <h2 className="text-lg font-bold">{isPaid ? 'Purchased services' : 'Order summary'}</h2>
+                    <h2 className="text-lg font-bold">{isPaid || isFree ? 'Purchased services' : 'Order summary'}</h2>
                     <p className="text-xs text-[var(--muted)]">Order {order.orderNumber}</p>
                   </div>
                 </div>
+                {Number.isSafeInteger(order.subtotalPaise) && Number.isSafeInteger(order.discountPaise) && (
+                  <dl className="mt-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-sm">
+                    <div className="flex justify-between gap-4">
+                      <dt>Original subtotal</dt>
+                      <dd className="font-semibold">{formatStorePaise(order.subtotalPaise)}</dd>
+                    </div>
+                    {order.couponCode && (
+                      <div className="mt-2 flex justify-between gap-4">
+                        <dt>Coupon</dt>
+                        <dd className="font-semibold">{order.couponCode}</dd>
+                      </div>
+                    )}
+                    <div className="mt-2 flex justify-between gap-4">
+                      <dt>Discount</dt>
+                      <dd className="font-semibold">−{formatStorePaise(order.discountPaise)}</dd>
+                    </div>
+                    <div className="mt-2 flex justify-between gap-4 border-t border-[var(--border)] pt-3 font-bold">
+                      <dt>Final payable</dt>
+                      <dd>{formatStorePaise(order.totalPaise)}</dd>
+                    </div>
+                  </dl>
+                )}
                 <div className="mt-4 space-y-3">
                   {(order.items || []).map((item, index) => (
                     <article key={`${item.productId}-${index}`} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
@@ -556,7 +585,7 @@ export default function StoreOrderConfirmation() {
                 </div>
               </section>
 
-              {isPaid && trackingResponseReady && !isOrderCancelled && !isReconciliationRequired && (
+              {(isPaid || isFree) && trackingResponseReady && !isOrderCancelled && !isReconciliationRequired && (
                 <section className="rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-5">
                   <h2 className="font-bold">What happens next</h2>
                   <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-6 text-[var(--muted)]">
@@ -582,7 +611,7 @@ export default function StoreOrderConfirmation() {
               </button>
             )}
 
-            {isPaid && (
+            {(isPaid || isFree) && (
               <>
                 <Link
                   to={`/store/order/${encodeURIComponent(orderNumber)}#order-tracking`}

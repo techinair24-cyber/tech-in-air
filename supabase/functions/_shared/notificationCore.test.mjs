@@ -70,6 +70,30 @@ test('email templates remain branded and include no secret values', () => {
   assert.equal(template.text.includes('rzp_'), false)
 })
 
+test('free coupon order confirmation states no payment was taken and includes its discount', () => {
+  const template = buildTextEmailTemplate({
+    eventType: 'order_confirmation',
+    customerName: 'Test Customer',
+    order: {
+      order_number: 'TIA-FREE',
+      payment_status: 'free',
+      order_status: 'confirmed',
+      currency: 'INR',
+      subtotal_paise: 9900,
+      discount_paise: 9900,
+      coupon_code: 'Dt2418',
+      total_paise: 0
+    },
+    items: [{ product_name: 'Resume service', quantity: 1, total_price_paise: 9900 }]
+  })
+
+  assert.match(template.text, /No payment due \(fully discounted\)/)
+  assert.match(template.text, /Original subtotal: INR 99\.00/)
+  assert.match(template.text, /Coupon Dt2418 discount: INR 99\.00/)
+  assert.match(template.html, /No payment due \(fully discounted\)/)
+  assert.doesNotMatch(template.text, /payment receipt/i)
+})
+
 test('email templates cover account verification, order updates and safely escape customer data', () => {
   const welcome = buildTextEmailTemplate({
     eventType: 'welcome',
