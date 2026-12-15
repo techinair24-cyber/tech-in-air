@@ -1,5 +1,8 @@
 project_id = "tech-in-air-main"
 
+[functions.store-customer-documents]
+verify_jwt = true
+
 [functions.store-payment-webhook]
 verify_jwt = false
 

@@ -194,8 +194,52 @@ request and optional reason without deleting profiles or historical order/paymen
 records. A staff-reviewed deletion and Admin-side approval workflow remain a separate
 operational requirement; this Customer project does not implement Admin controls.
 
-Admin compatibility should use separate, authenticated Admin RPCs. Customer profile
-and ownership tables must remain protected from direct public access.
+## Store service requirements and customer documents
+
+The Customer checkout keeps the existing optional `store_orders.customer_requirements`
+snapshot and also associates non-empty notes with the applicable resume/LinkedIn service
+items in `store_customer_service_requirements`. Supporting files use the private
+`store-customer-documents` Storage bucket and `store_customer_documents` metadata table.
+The only supported product IDs are `career-fresher-resume`,
+`career-linkedin-profile-services`, and `career-resume-review-update-services`.
+
+The local, unapplied migration is
+`supabase/migrations/20261212120000_store_customer_requirements_documents.sql`.
+It creates the tables and service-role-only RPCs, enables RLS with no customer table
+policies, and configures a private bucket with a 10 MB object cap and the supported
+document MIME types. Do not apply it to production without explicit approval, backup,
+and staging review. Deploy `store-customer-documents` and the matching Customer frontend
+only after the migration is applied to the intended environment.
+
+Guest and signed-in customers use the existing order access token to reserve, complete,
+remove, or list their own documents. Uploads are issued only for a service item in that
+order; backend metadata and file-content signatures are checked before attachment.
+Checkout retry IDs and content hashes prevent duplicate active uploads. Download links
+are signed for 15 minutes. The service-role key remains in Edge Function secrets and is
+never sent to the browser. The bucket has no public read or customer direct-upload
+policy; a restrictive Storage policy also blocks access through any broader existing
+policies. Uploads use a one-file signed upload URL created by the backend with overwrite
+disabled.
+
+Abandoned unpaid or failed orders retain documents for up to 30 days, excluding orders
+with an active payment attempt. Deletion is queued before Storage removal and finalized
+afterward so failed removals can be retried. Removed-object records are swept again after
+30 days to catch any late upload using an unexpired signed URL. Configure the new
+function to run daily with a valid Supabase JWT and the
+`X-Store-Document-Cleanup-Secret` header. Set a high-entropy
+`STORE_DOCUMENT_CLEANUP_SECRET` in Edge Function secrets and the scheduler's protected
+secret store. Verified documents on paid orders have no automatic expiry; confirm the
+business retention period before deployment. Account deletion requests do not cascade
+to orders or their documents, which remain subject to the applicable retention and
+staff-reviewed deletion process.
+
+The separate Admin project already provides an authenticated document retrieval path.
+It validates the Admin role, scopes documents to the selected order and purchased
+service, returns only verified uploads, and creates 15-minute signed URLs through its
+service-role backend. The private bucket and restrictive policy remain compatible:
+signed URLs are capabilities issued by the trusted backend, while direct client access
+and public object URLs remain blocked. The Admin service-role key is never sent to the
+browser.
 
 ## Security and rollback
 

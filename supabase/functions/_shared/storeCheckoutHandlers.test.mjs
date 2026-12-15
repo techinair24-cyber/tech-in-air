@@ -177,6 +177,77 @@ test('creates an internal order and Razorpay order using only authoritative pais
   assert.equal(createRpc.args.p_tax_paise, 0)
   assert.equal(createRpc.args.p_items[0].unit_price_paise, 9900)
   assert.equal(createRpc.args.p_customer_email, 'ada@example.com')
+  assert.equal(
+    service.calls.some((call) => call.name === 'save_store_customer_service_requirements'),
+    false
+  )
+})
+
+test('guest checkout saves optional notes against the selected service without an account link', async () => {
+  const service = mockService({
+    create_store_order_atomic: () => internalOrder(),
+    save_store_customer_service_requirements: () => true,
+    prepare_store_payment_attempt: () => paymentAttempt(),
+    attach_store_razorpay_order: () => ({ razorpayOrderId: 'order_abc123' })
+  })
+  await createOrderHandler({
+    request: request(validHeaders()),
+    body: customerPayload({ additionalRequirements: 'Include my internship project.' }),
+    env: enabledEnv,
+    service,
+    fetchImpl: async () => new Response(JSON.stringify({
+      id: 'order_abc123',
+      amount: 9900,
+      currency: 'INR',
+      receipt: 'TIA-receipt123',
+      status: 'created'
+    }), { status: 200 })
+  })
+  assert.equal(
+    service.calls.some((call) => call.name === 'save_store_customer_service_requirements'),
+    true
+  )
+  assert.equal(
+    service.calls.some((call) => call.name === 'link_store_order_to_verified_customer_service'),
+    false
+  )
+})
+
+test('persists additional requirements against each applicable ordered service', async () => {
+  const service = mockService({
+    create_store_order_atomic: () => internalOrder(),
+    save_store_customer_service_requirements: () => true,
+    link_store_order_to_verified_customer_service: () => true,
+    prepare_store_payment_attempt: () => paymentAttempt(),
+    attach_store_razorpay_order: () => ({ razorpayOrderId: 'order_abc123' })
+  })
+  await createOrderHandler({
+    request: request(validHeaders()),
+    body: customerPayload({ additionalRequirements: 'Please emphasize project experience.' }),
+    env: enabledEnv,
+    service,
+    authenticatedUser: {
+      id: '123e4567-e89b-42d3-a456-426614174002',
+      email_confirmed_at: '2026-12-12T00:00:00.000Z'
+    },
+    fetchImpl: async () => new Response(JSON.stringify({
+      id: 'order_abc123',
+      amount: 9900,
+      currency: 'INR',
+      receipt: 'TIA-receipt123',
+      status: 'created'
+    }), { status: 200 })
+  })
+  const requirementsRpc = service.calls.find(
+    (call) => call.name === 'save_store_customer_service_requirements'
+  )
+  assert.equal(requirementsRpc.args.p_order_number, orderNumber)
+  assert.equal(requirementsRpc.args.p_requirements, 'Please emphasize project experience.')
+  assert.deepEqual(requirementsRpc.args.p_product_ids, ['career-fresher-resume'])
+  assert.equal(
+    service.calls.some((call) => call.name === 'link_store_order_to_verified_customer_service'),
+    true
+  )
 })
 
 test('rejects manipulated price fields before any order record is written', async () => {

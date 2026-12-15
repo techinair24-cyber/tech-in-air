@@ -15,6 +15,7 @@ const allowedHeaders = [
   'content-type',
   'idempotency-key',
   'x-store-order-token',
+  'x-store-document-cleanup-secret',
   'x-razorpay-signature',
   'x-razorpay-event-id'
 ].join(', ')

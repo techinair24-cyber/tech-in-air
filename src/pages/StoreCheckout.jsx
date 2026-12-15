@@ -5,9 +5,12 @@ import {
   ArrowLeft,
   ArrowRight,
   CreditCard,
+  FileText,
   Lock,
   PackageCheck,
-  ShoppingBag
+  ShoppingBag,
+  Trash2,
+  Upload
 } from 'lucide-react'
 
 import { useStore } from '../context/StoreContext'
@@ -22,6 +25,12 @@ import {
   RESUME_TYPES
 } from '../data/resumeConfiguration'
 import { formatStorePaise } from '../lib/storePricing'
+import {
+  formatStoreCustomerDocumentSize,
+  getStoreCustomerDocumentError,
+  getStoreCustomerDocumentMimeType,
+  hashStoreCustomerDocument
+} from '../lib/storeCustomerDocuments.mjs'
 import { priceStoreCheckoutItems } from '../lib/storeCheckoutPricing.mjs'
 import { createStoreCartEntry, getStoreEntryKey } from '../lib/storeCartEntries'
 import {
@@ -31,6 +40,22 @@ import {
   storeOrderAccessToken
 } from '../lib/storeCheckoutApi'
 import { useAuth } from '../context/AuthContext'
+import { supabase } from '../lib/supabase'
+
+const CUSTOMER_REQUIREMENTS_SERVICES = {
+  'career-fresher-resume': {
+    name: 'Professional & Fresher Resume Services',
+    prompt: 'Share your education, qualifications, skills, experience, achievements, target role, and preferred resume market.'
+  },
+  'career-linkedin-profile-services': {
+    name: 'LinkedIn Profile Services',
+    prompt: 'Share your LinkedIn profile URL, target roles, headline or summary preferences, skills, and experience to highlight.'
+  },
+  'career-resume-review-update-services': {
+    name: 'Resume Review & Update Services',
+    prompt: 'Describe what you would like reviewed or updated, your target roles, relevant experience, and any special instructions.'
+  }
+}
 
 const initialCustomer = {
   fullName: '',
@@ -111,6 +136,62 @@ function CheckoutTextarea({ label, ...props }) {
 
 function selectionName(items, id) {
   return items.find((item) => item.id === id)?.name || null
+}
+
+function uploadFileWithProgress({ file, mimeType, signedUrl, onProgress }) {
+  return new Promise((resolve, reject) => {
+    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
+    const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
+    if (!supabaseUrl || !anonKey || !supabase) {
+      reject(new Error('Secure document upload is not configured.'))
+      return
+    }
+
+    let targetUrl
+    try {
+      targetUrl = new URL(signedUrl)
+      if (targetUrl.origin !== new URL(supabaseUrl).origin) {
+        reject(new Error('The secure upload destination could not be verified.'))
+        return
+      }
+    } catch {
+      reject(new Error('The secure upload destination could not be verified.'))
+      return
+    }
+
+    const xhr = new XMLHttpRequest()
+    xhr.open('PUT', targetUrl.toString())
+    xhr.timeout = 120000
+    xhr.setRequestHeader('apikey', anonKey)
+    xhr.setRequestHeader('authorization', `Bearer ${anonKey}`)
+    xhr.setRequestHeader('cache-control', 'max-age=3600')
+    xhr.setRequestHeader('content-type', mimeType)
+    xhr.setRequestHeader('x-upsert', 'false')
+    xhr.upload.addEventListener('progress', (event) => {
+      if (event.lengthComputable && event.total > 0) {
+        onProgress(Math.min(99, Math.round((event.loaded / event.total) * 100)))
+      }
+    })
+    xhr.addEventListener('load', () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        onProgress(100)
+        resolve()
+      } else {
+        reject(new Error(
+          xhr.status === 413
+            ? 'The file exceeds the 10 MB upload limit.'
+            : 'Secure document upload failed. Please try again.'
+        ))
+      }
+    })
+    xhr.addEventListener('error', () => {
+      reject(new Error('Network error while uploading the document. Please try again.'))
+    })
+    xhr.addEventListener('timeout', () => {
+      reject(new Error('Document upload timed out. Please try again.'))
+    })
+    xhr.send(file)
+  })
 }
 
 function CheckoutOrderLine({ product, pricingItem }) {
@@ -239,6 +320,10 @@ export default function StoreCheckout() {
   const [checkoutStatus, setCheckoutStatus] = useState('')
   const [errorMessage, setErrorMessage] = useState('')
   const [isBusy, setIsBusy] = useState(false)
+  const [supportingDocuments, setSupportingDocuments] = useState([])
+  const [selectedDocumentServiceId, setSelectedDocumentServiceId] = useState('')
+  const [documentOrderNumber, setDocumentOrderNumber] = useState('')
+  const [documentError, setDocumentError] = useState('')
   const checkoutInFlight = useRef(false)
   const paymentResponseReceived = useRef(false)
   const paymentOutcomeHint = useRef(null)
@@ -267,6 +352,24 @@ export default function StoreCheckout() {
         getStoreEntryKey(product.cartEntry) === singleEntryKey
       )
     : cartProducts
+  const customerServiceProducts = [
+    ...new Map(
+      checkoutProducts
+        .filter((product) =>
+          Object.prototype.hasOwnProperty.call(CUSTOMER_REQUIREMENTS_SERVICES, product.id)
+        )
+        .map((product) => [product.id, product])
+    ).values()
+  ]
+  const defaultDocumentServiceId =
+    customerServiceProducts.some((product) => product.id === selectedDocumentServiceId)
+      ? selectedDocumentServiceId
+      : customerServiceProducts[0]?.id || ''
+  const requirementsPlaceholder = customerServiceProducts.length === 0
+    ? 'Share any information that will help us fulfill your selected service. Do not include passwords, OTPs, or confidential credentials.'
+    : customerServiceProducts.length === 1
+      ? CUSTOMER_REQUIREMENTS_SERVICES[customerServiceProducts[0].id].prompt
+      : 'For the selected services, share relevant education, qualifications, skills, work experience, achievements, preferred roles, LinkedIn URLs, and any special instructions.'
   const hasMissingItems = singleEntryKey
     ? checkoutProducts.length !== 1
     : cart.length !== cartProducts.length
@@ -330,6 +433,143 @@ export default function StoreCheckout() {
     }))
   }
 
+  function addSupportingDocuments(event) {
+    const files = Array.from(event.target.files || [])
+    const additions = []
+    const errors = []
+    let selectedCount = supportingDocuments.length
+    for (const file of files) {
+      const validationError = getStoreCustomerDocumentError(file, selectedCount)
+      if (validationError) {
+        errors.push(`${file.name}: ${validationError}`)
+        continue
+      }
+      additions.push({
+        id: crypto.randomUUID(),
+        file,
+        productId: defaultDocumentServiceId,
+        mimeType: getStoreCustomerDocumentMimeType(file.name),
+        status: 'selected',
+        progress: 0,
+        documentId: null
+      })
+      selectedCount += 1
+    }
+    if (additions.length > 0) {
+      setSupportingDocuments((previous) => [...previous, ...additions])
+    }
+    setDocumentError(errors.join(' '))
+    event.target.value = ''
+  }
+
+  async function removeSupportingDocument(document) {
+    if (isBusy) return
+    setDocumentError('')
+    if (document.documentId && documentOrderNumber) {
+      try {
+        const tokens = await getCheckoutAttemptTokens(checkoutItems)
+        const { data, error } = await invokeStoreFunction('store-customer-documents', {
+          body: {
+            action: 'remove',
+            orderNumber: documentOrderNumber,
+            documentId: document.documentId
+          },
+          headers: { 'X-Store-Order-Token': tokens.accessToken }
+        })
+        if (error || data?.ok !== true) {
+          throw new Error(data?.error || 'The uploaded document could not be removed.')
+        }
+      } catch (error) {
+        setDocumentError(error?.message || 'The uploaded document could not be removed.')
+        return
+      }
+    }
+    setSupportingDocuments((previous) =>
+      previous.filter((item) => item.id !== document.id)
+    )
+  }
+
+  async function uploadSupportingDocuments(orderNumber, accessToken) {
+    if (supportingDocuments.length === 0) return
+    setDocumentOrderNumber(orderNumber)
+    setDocumentError('')
+
+    for (const document of supportingDocuments) {
+      if (document.status === 'uploaded') continue
+      try {
+        const contentSha256 = await hashStoreCustomerDocument(document.file)
+        const prepared = await invokeStoreFunction('store-customer-documents', {
+          body: {
+            action: 'prepare-upload',
+            orderNumber,
+            productId: document.productId,
+            clientUploadId: document.id,
+            fileName: document.file.name,
+            contentType: document.mimeType,
+            fileSizeBytes: document.file.size,
+            contentSha256
+          },
+          headers: { 'X-Store-Order-Token': accessToken }
+        })
+        if (prepared.error || !prepared.data) {
+          throw new Error(
+            prepared.data?.error ||
+            prepared.error?.message ||
+            'A secure upload could not be prepared.'
+          )
+        }
+        const { documentId, uploadStatus, signedUrl } = prepared.data
+        setSupportingDocuments((previous) => previous.map((item) =>
+          item.id === document.id
+            ? { ...item, documentId, status: uploadStatus === 'uploaded' ? 'uploaded' : 'uploading', progress: uploadStatus === 'uploaded' ? 100 : 0 }
+            : item
+        ))
+        if (uploadStatus !== 'uploaded') {
+          if (typeof signedUrl !== 'string') {
+            throw new Error('The secure upload destination was not provided.')
+          }
+          await uploadFileWithProgress({
+            file: document.file,
+            mimeType: document.mimeType,
+            signedUrl,
+            onProgress: (progress) => setSupportingDocuments((previous) =>
+              previous.map((item) =>
+                item.id === document.id ? { ...item, progress } : item
+              )
+            )
+          })
+          const completed = await invokeStoreFunction('store-customer-documents', {
+            body: {
+              action: 'complete-upload',
+              orderNumber,
+              documentId
+            },
+            headers: { 'X-Store-Order-Token': accessToken }
+          })
+          if (completed.error || completed.data?.uploadStatus !== 'uploaded') {
+            throw new Error(
+              completed.data?.error ||
+              completed.error?.message ||
+              'The uploaded document could not be attached to the order.'
+            )
+          }
+        }
+        setSupportingDocuments((previous) => previous.map((item) =>
+          item.id === document.id
+            ? { ...item, documentId, status: 'uploaded', progress: 100 }
+            : item
+        ))
+      } catch (error) {
+        const message = error?.message || 'Document upload failed. Please retry.'
+        setSupportingDocuments((previous) => previous.map((item) =>
+          item.id === document.id ? { ...item, status: 'error' } : item
+        ))
+        setDocumentError(`${document.file.name}: ${message}`)
+        throw new Error(`${document.file.name}: ${message}`)
+      }
+    }
+  }
+
   function navigateToOrderStatus(orderNumber, accessToken, outcomeHint = null) {
     storeOrderAccessToken(orderNumber, accessToken)
     navigate(`/store/order/${encodeURIComponent(orderNumber)}`, {
@@ -386,6 +626,11 @@ export default function StoreCheckout() {
       }
       if (data.orderNumber) {
         storeOrderAccessToken(data.orderNumber, tokens.accessToken)
+      }
+      try {
+        await uploadSupportingDocuments(data.orderNumber, tokens.accessToken)
+      } catch {
+        setCheckoutStatus('Some optional documents could not be uploaded. Continuing securely without them…')
       }
       if (data.paymentStatus === 'verification_pending') {
         setCheckoutStatus(data.message || 'Payment order status is being reconciled.')
@@ -625,21 +870,131 @@ export default function StoreCheckout() {
               </div>
             </fieldset>
 
-            <div className="mt-6">
-              <CheckoutTextarea
-                label="Additional requirements (optional)"
-                name="additionalRequirements"
-                maxLength={5000}
-                value={additionalRequirements}
-                onChange={(event) => setAdditionalRequirements(event.target.value)}
-                placeholder="Share service requirements only. Do not include passwords, OTPs, or confidential documents."
-              />
-              <p className="mt-2 text-xs text-[var(--muted)]">{additionalRequirements.length}/5000 characters</p>
-            </div>
           </div>
 
           <div className="rounded-3xl border border-[var(--border)] bg-[var(--card)] p-5 sm:p-7">
-            <p className="text-xs font-bold uppercase tracking-[0.14em] text-blue-500">02 · Before you continue</p>
+            <div className="mb-5">
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-blue-500">02 · Service details</p>
+              <h2 className="mt-2 text-xl font-bold">Your Requirements</h2>
+              <p className="mt-1 text-sm leading-6 text-[var(--muted)]">
+                Share helpful background for your selected service. Both options are completely optional.
+              </p>
+            </div>
+
+            <CheckoutTextarea
+              label="Additional Information (Optional)"
+              name="additionalRequirements"
+              maxLength={5000}
+              value={additionalRequirements}
+              onChange={(event) => setAdditionalRequirements(event.target.value)}
+              placeholder={requirementsPlaceholder}
+            />
+            <p className="mt-2 text-xs text-[var(--muted)]">
+              {additionalRequirements.length}/5000 characters. Never share passwords or one-time codes.
+            </p>
+
+            {customerServiceProducts.length > 0 && (
+              <div className="mt-6 border-t border-[var(--border)] pt-6">
+                <div className="text-sm font-medium">
+                  <p>Upload Supporting Documents (Optional)</p>
+                  <p className="mt-1 text-xs font-normal text-[var(--muted)]">
+                    Add existing resumes, supporting documents, or relevant images. Up to five files, 10 MB each.
+                  </p>
+                  {customerServiceProducts.length > 1 && (
+                    <select
+                      value={defaultDocumentServiceId}
+                      onChange={(event) => setSelectedDocumentServiceId(event.target.value)}
+                      className="mt-3 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-3 text-sm text-[var(--foreground)] outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 sm:max-w-md"
+                    >
+                      {customerServiceProducts.map((product) => (
+                        <option key={product.id} value={product.id}>{product.name}</option>
+                      ))}
+                    </select>
+                  )}
+                  {customerServiceProducts.length === 1 && (
+                    <span className="mt-2 block text-xs font-medium text-[var(--foreground)]">
+                      For: {customerServiceProducts[0].name}
+                    </span>
+                  )}
+                </div>
+
+                <label className="mt-4 flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-blue-500/50 bg-blue-500/[0.04] px-4 py-4 text-sm font-semibold text-blue-600 transition hover:bg-blue-500/10 dark:text-blue-300">
+                  <Upload size={18} aria-hidden="true" />
+                  Choose documents
+                  <input
+                    type="file"
+                    className="sr-only"
+                    accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/jpeg,image/png"
+                    multiple
+                    disabled={isBusy || supportingDocuments.length >= 5}
+                    onChange={addSupportingDocuments}
+                  />
+                </label>
+                <p className="mt-2 text-xs text-[var(--muted)]">
+                  PDF, DOC, DOCX, JPG, JPEG, or PNG · {supportingDocuments.length}/5 files selected
+                </p>
+
+                {supportingDocuments.length > 0 && (
+                  <ul className="mt-4 space-y-3">
+                    {supportingDocuments.map((document) => (
+                      <li
+                        key={document.id}
+                        className="flex items-start gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3"
+                      >
+                        <FileText size={18} className="mt-0.5 shrink-0 text-blue-500" aria-hidden="true" />
+                        <div className="min-w-0 flex-1">
+                          <p className="break-all text-sm font-medium">{document.file.name}</p>
+                          <p className="mt-1 text-xs text-[var(--muted)]">
+                            {formatStoreCustomerDocumentSize(document.file.size)}
+                            {' · '}
+                            {CUSTOMER_REQUIREMENTS_SERVICES[document.productId]?.name}
+                            {' · '}
+                            {document.status === 'uploaded'
+                              ? 'Uploaded securely'
+                              : document.status === 'uploading'
+                                ? `Uploading ${document.progress}%`
+                                : document.status === 'error'
+                                  ? 'Upload needs attention'
+                                  : 'Ready to upload'}
+                          </p>
+                          {document.status === 'uploading' && (
+                            <progress
+                              className="mt-2 h-2 w-full accent-blue-600"
+                              max="100"
+                              value={document.progress}
+                              aria-label={`Uploading ${document.file.name}`}
+                            />
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          aria-label={`Remove ${document.file.name}`}
+                          disabled={isBusy}
+                          onClick={() => removeSupportingDocument(document)}
+                          className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-[var(--muted)] transition hover:bg-red-500/10 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <Trash2 size={17} aria-hidden="true" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                {documentError && (
+                  <p role="alert" className="mt-3 rounded-xl bg-red-500/10 p-3 text-sm text-red-600 dark:text-red-300">
+                    {documentError}
+                  </p>
+                )}
+              </div>
+            )}
+
+            <p className="mt-5 rounded-xl border border-blue-500/20 bg-blue-500/[0.06] p-4 text-xs leading-5 text-[var(--muted)]">
+              <strong className="text-[var(--foreground)]">Privacy notice:</strong> Information and documents submitted here are private and will only be used to fulfill your order.
+            </p>
+          </div>
+
+          <div className="rounded-3xl border border-[var(--border)] bg-[var(--card)] p-5 sm:p-7">
+            <p className="text-xs font-bold uppercase tracking-[0.14em] text-blue-500">03 · Before you continue</p>
             <h2 className="mt-2 text-xl font-bold">Policies and consent</h2>
             <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
               Review the Terms &amp; Conditions, Privacy Policy and Store cancellation policy before continuing. The accepted policy versions are recorded with your order.
@@ -689,7 +1044,7 @@ export default function StoreCheckout() {
           <div className="rounded-3xl border border-[var(--border)] bg-[var(--card)] p-5 sm:p-7">
             <div className="flex items-center justify-between gap-4">
               <div>
-                <p className="text-xs font-bold uppercase tracking-[0.14em] text-blue-500">03 · Your selection</p>
+                <p className="text-xs font-bold uppercase tracking-[0.14em] text-blue-500">04 · Your selection</p>
                 <h2 className="mt-2 text-xl font-bold">Order summary</h2>
               </div>
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-500/10 text-blue-500">
@@ -778,7 +1133,7 @@ export default function StoreCheckout() {
           <div className="rounded-3xl border border-[var(--border)] bg-[var(--card)] p-5 sm:p-7">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="text-xs font-bold uppercase tracking-[0.14em] text-blue-500">04 · Secure payment</p>
+                <p className="text-xs font-bold uppercase tracking-[0.14em] text-blue-500">05 · Secure payment</p>
                 <h2 className="mt-2 text-xl font-bold">Payment</h2>
               </div>
               <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm font-bold tracking-tight text-[var(--foreground)]">

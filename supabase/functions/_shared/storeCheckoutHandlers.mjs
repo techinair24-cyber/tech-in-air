@@ -214,6 +214,29 @@ export async function createOrderHandler({
     throw new StoreCheckoutError('database_unavailable', 'Checkout is temporarily unavailable.', 503)
   }
 
+  const serviceProductIds = pricing.items
+    .map((item) => item.productId)
+    .filter((productId) => [
+      'career-fresher-resume',
+      'career-linkedin-profile-services',
+      'career-resume-review-update-services'
+    ].includes(productId))
+  if (order.additionalRequirements && serviceProductIds.length > 0) {
+    const savedRequirements = await rpc(service, 'save_store_customer_service_requirements', {
+      p_order_number: orderData.orderNumber,
+      p_access_token_hash: accessTokenHash,
+      p_requirements: order.additionalRequirements,
+      p_product_ids: [...new Set(serviceProductIds)]
+    })
+    if (savedRequirements !== true) {
+      throw new StoreCheckoutError(
+        'requirements_unavailable',
+        'Your service requirements could not be attached to the order. Please retry.',
+        503
+      )
+    }
+  }
+
   if (
     authenticatedUser?.id &&
     typeof authenticatedUser.email_confirmed_at === 'string'
