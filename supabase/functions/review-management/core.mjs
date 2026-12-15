@@ -5,6 +5,23 @@ export class RequestError extends Error {
   }
 }
 
+export function resolveStoreReviewIdentity(orderNumber, accessToken, customerUserId) {
+  if (
+    typeof orderNumber === 'string'
+    && /^TIA-[A-F0-9]{32}$/.test(orderNumber)
+    && typeof accessToken === 'string'
+    && /^[A-Za-z0-9_-]{43}$/.test(accessToken)
+  ) {
+    return { type: 'guest', orderNumber, accessToken }
+  }
+
+  if (typeof customerUserId === 'string' && customerUserId.length > 0) {
+    return { type: 'registered', customerUserId }
+  }
+
+  return null
+}
+
 export function normalizeReviewInput(body) {
   const clean = (value) =>
     typeof value === 'string' ? value.trim() : ''

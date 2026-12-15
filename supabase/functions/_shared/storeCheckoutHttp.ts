@@ -4,7 +4,11 @@ import {
   getStoreCheckoutAllowedOrigins,
   isCorsOriginAllowed
 } from './cors.mjs'
-import { StoreCheckoutError, parseJsonObject } from './storeCheckoutCore.mjs'
+import {
+  StoreCheckoutError,
+  parseJsonObject,
+  resolveStoreCheckoutAuthenticatedUser
+} from './storeCheckoutCore.mjs'
 
 const allowedOrigins = getStoreCheckoutAllowedOrigins(Deno.env.get('STORE_ALLOWED_ORIGINS'))
 
@@ -157,21 +161,27 @@ export async function runStoreFunction(
       }
     }
     const authorization = request.headers.get('authorization') || ''
-    if (env.SUPABASE_URL && env.SUPABASE_ANON_KEY && authorization.startsWith('Bearer ')) {
-      try {
-        const token = authorization.slice('Bearer '.length)
+    if (authorization.startsWith('Bearer ')) {
+      const token = authorization.slice('Bearer '.length)
+      if (token !== env.SUPABASE_ANON_KEY) {
+        if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) {
+          throw new StoreCheckoutError(
+            'customer_auth_unavailable',
+            'Checkout is temporarily unavailable.',
+            503
+          )
+        }
         const authClient = createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY, {
           auth: { autoRefreshToken: false, persistSession: false }
         })
-        const { data: authData } = await authClient.auth.getUser(token)
-        if (authData?.user?.id) {
-          context.authenticatedUser = {
-            id: authData.user.id,
-            email_confirmed_at: authData.user.email_confirmed_at
-          }
-        }
-      } catch {
-        context.authenticatedUser = undefined
+        const authResult = await authClient.auth.getUser(token).catch(() => {
+          throw new StoreCheckoutError(
+            'customer_auth_unavailable',
+            'We could not verify your sign-in. Please try again.',
+            503
+          )
+        })
+        context.authenticatedUser = resolveStoreCheckoutAuthenticatedUser(authResult)
       }
     }
     const result = await handler(context)

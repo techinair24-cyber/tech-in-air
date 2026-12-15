@@ -12,6 +12,7 @@ import {
   makeEditToken,
   normalizePhotoSelection,
   normalizeReviewInput as validateReviewInput,
+  resolveStoreReviewIdentity,
   validatePhotoPath as validateReviewPhotoPath,
   RequestError,
   verifyAdminRequest,
@@ -76,6 +77,17 @@ async function authorizeStoreReviewCustomer(
   request: Request,
   body: RequestBody,
 ) {
+  const orderNumber = stringValue(body.orderNumber)
+  const accessToken = stringValue(body.accessToken)
+  const guestIdentity = resolveStoreReviewIdentity(orderNumber, accessToken, null)
+  if (guestIdentity?.type === 'guest') {
+    return {
+      customerUserId: null,
+      accessTokenHash: await sha256Hex(guestIdentity.accessToken),
+      orderNumber: guestIdentity.orderNumber,
+    }
+  }
+
   const authorization = request.headers.get('authorization')
   if (authorization?.startsWith('Bearer ')) {
     const supabaseUrl = Deno.env.get('SUPABASE_URL')
@@ -89,27 +101,22 @@ async function authorizeStoreReviewCustomer(
     })
     const { data, error } = await authClient.auth.getUser()
     if (!error && data.user) {
-      return {
-        customerUserId: data.user.id,
-        accessTokenHash: null,
-        orderNumber: stringValue(body.orderNumber) || null,
+      const customerIdentity = resolveStoreReviewIdentity(
+        orderNumber,
+        accessToken,
+        data.user.id,
+      )
+      if (customerIdentity?.type === 'registered') {
+        return {
+          customerUserId: customerIdentity.customerUserId,
+          accessTokenHash: null,
+          orderNumber: orderNumber || null,
+        }
       }
     }
   }
 
-  const accessToken = stringValue(body.accessToken)
-  const orderNumber = stringValue(body.orderNumber)
-  if (
-    !/^[A-Za-z0-9_-]{43}$/.test(accessToken)
-    || !/^TIA-[A-F0-9]{32}$/.test(orderNumber)
-  ) {
-    throw new RequestError('Secure guest order access is required.', 401)
-  }
-  return {
-    customerUserId: null,
-    accessTokenHash: await sha256Hex(accessToken),
-    orderNumber,
-  }
+  throw new RequestError('Secure guest order access is required.', 401)
 }
 
 function getClientIdentifier(request: Request) {

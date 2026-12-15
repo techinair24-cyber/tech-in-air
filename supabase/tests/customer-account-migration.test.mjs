@@ -6,6 +6,14 @@ const migrationPath = new URL(
   '../migrations/20261203190000_customer_account_v2.sql',
   import.meta.url
 )
+const ownershipPersistenceMigrationPath = new URL(
+  '../migrations/20261215193000_persist_authenticated_store_order_ownership.sql',
+  import.meta.url
+)
+const registrationLifecycleMigrationPath = new URL(
+  '../migrations/20261205125500_customer_registration_lifecycle.sql',
+  import.meta.url
+)
 
 test('Customer Account V2 migration declares Store dependencies and RLS', async () => {
   const sql = await readFile(migrationPath, 'utf8')
@@ -78,4 +86,21 @@ test('Customer Account V2 grants the notification processor access to queue tabl
   assert.match(sql, /GRANT SELECT ON TABLE public\.customer_profiles TO service_role/)
   assert.match(sql, /GRANT SELECT, UPDATE ON TABLE public\.store_notification_outbox TO service_role/)
   assert.match(sql, /GRANT INSERT ON TABLE public\.store_notification_delivery_history TO service_role/)
+})
+
+test('ownership migration preserves explicit registration and revokes order-number-only linking', async () => {
+  const sql = await readFile(ownershipPersistenceMigrationPath, 'utf8')
+  const lifecycleSql = await readFile(registrationLifecycleMigrationPath, 'utf8')
+  const serviceFunction = lifecycleSql.match(
+    /CREATE OR REPLACE FUNCTION public\.link_store_order_to_verified_customer_service\([\s\S]*?AS \$\$([\s\S]*?)\$\$;/
+  )
+
+  assert.ok(serviceFunction)
+  assert.match(serviceFunction[1], /FROM auth\.users\s+WHERE id = p_customer_id/)
+  assert.match(serviceFunction[1], /terms_accepted_at IS NOT NULL/)
+  assert.match(serviceFunction[1], /privacy_accepted_at IS NOT NULL/)
+  assert.match(serviceFunction[1], /RETURN false/)
+  assert.doesNotMatch(serviceFunction[1], /INSERT INTO public\.customer_profiles/)
+  assert.doesNotMatch(sql, /CREATE OR REPLACE FUNCTION public\.link_store_order_to_verified_customer_service/)
+  assert.match(sql, /REVOKE ALL ON FUNCTION public\.link_store_order_to_verified_customer\(text\)\s+FROM PUBLIC, anon, authenticated, service_role/)
 })

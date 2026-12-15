@@ -5,6 +5,7 @@ import {
   createRazorpayOrder,
   getStorePaymentReadiness,
   razorpayRequest,
+  resolveStoreCheckoutAuthenticatedUser,
   StoreCheckoutError,
   validateRazorpayOrder,
   validateRazorpayPayment,
@@ -19,6 +20,32 @@ const policyVersions = {
   privacy: '2026-10-12',
   cancellationRefund: 'store-refund-v1'
 }
+
+test('checkout identity requires a valid Auth user result', () => {
+  const user = {
+    id: '123e4567-e89b-42d3-a456-426614174006',
+    email_confirmed_at: null
+  }
+
+  assert.deepEqual(
+    resolveStoreCheckoutAuthenticatedUser({ data: { user }, error: null }),
+    user
+  )
+  assert.throws(
+    () => resolveStoreCheckoutAuthenticatedUser({
+      data: { user: null },
+      error: { status: 401 }
+    }),
+    (error) => error instanceof StoreCheckoutError && error.status === 401
+  )
+  assert.throws(
+    () => resolveStoreCheckoutAuthenticatedUser({
+      data: { user: null },
+      error: { status: 503 }
+    }),
+    (error) => error instanceof StoreCheckoutError && error.status === 503
+  )
+})
 
 function validPayload(overrides = {}) {
   return {

@@ -304,20 +304,19 @@ export async function createOrderHandler({
     }
   }
 
-  async function linkVerifiedCustomerOrder() {
+  async function linkRegisteredCustomerOrder() {
     if (
       !authenticatedUser?.id ||
       typeof authenticatedUser.email_confirmed_at !== 'string'
     ) return
-    const { error: linkError } = await service.rpc(
+    const { data: linked, error: linkError } = await service.rpc(
       'link_store_order_to_verified_customer_service',
       {
         p_order_number: orderData.orderNumber,
         p_customer_id: authenticatedUser.id
       }
     )
-    if (linkError &&
-        !['PGRST202', '42883'].includes(linkError.code)) {
+    if (linkError || (linked !== true && linked !== false)) {
       throw new StoreCheckoutError(
         'database_unavailable',
         'Checkout is temporarily unavailable.',
@@ -327,7 +326,7 @@ export async function createOrderHandler({
     }
   }
 
-  if (!order.couponCode) await linkVerifiedCustomerOrder()
+  if (!order.couponCode) await linkRegisteredCustomerOrder()
 
   if (!orderData.created) {
     const status = await rpc(service, 'get_store_order_status', {
@@ -335,7 +334,7 @@ export async function createOrderHandler({
       p_access_token_hash: accessTokenHash
     })
     if (status?.paymentStatus === 'paid' || status?.paymentStatus === 'free') {
-      if (order.couponCode) await linkVerifiedCustomerOrder()
+      if (order.couponCode) await linkRegisteredCustomerOrder()
       return {
         orderNumber: orderData.orderNumber,
         paymentStatus: status.paymentStatus,
@@ -366,7 +365,7 @@ export async function createOrderHandler({
     if (!isRecord(finalization) || finalization.valid !== true) {
       throw getStoreCouponError(finalization?.couponError)
     }
-    await linkVerifiedCustomerOrder()
+    await linkRegisteredCustomerOrder()
     if (
       finalization.paymentStatus === 'free' ||
       finalization.orderConfirmed === true ||

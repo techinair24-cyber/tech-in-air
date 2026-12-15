@@ -269,6 +269,7 @@ test('deferred and payment stages reuse the same idempotent internal order', asy
 })
 
 test('confirms a fully discounted coupon order only after its deferred stage without creating payment', async () => {
+  const customerId = '123e4567-e89b-42d3-a456-426614174003'
   let createCount = 0
   const service = mockService({
     create_store_coupon_order_atomic: () => ({
@@ -285,17 +286,23 @@ test('confirms a fully discounted coupon order only after its deferred stage wit
       orderStatus: 'confirmed',
       totalPaise: 0,
       orderNumber
-    })
+    }),
+    link_store_order_to_verified_customer_service: () => true
   })
   const body = customerPayload({
     couponCode: 'Dt2418',
     deferPayment: true
   })
+  const authenticatedUser = {
+    id: customerId,
+    email_confirmed_at: '2026-12-12T00:00:00.000Z'
+  }
   const deferred = await createOrderHandler({
     request: request(validHeaders()),
     body,
     env: { ...enabledEnv, STORE_COUPON_IDENTITY_SECRET: 'synthetic-local-test-secret-with-at-least-32-chars' },
     service,
+    authenticatedUser,
     fetchImpl: async () => { throw new Error('Zero-value orders must not contact a payment provider.') }
   })
   const confirmed = await createOrderHandler({
@@ -303,6 +310,7 @@ test('confirms a fully discounted coupon order only after its deferred stage wit
     body: { ...body, deferPayment: false },
     env: { ...enabledEnv, STORE_COUPON_IDENTITY_SECRET: 'synthetic-local-test-secret-with-at-least-32-chars' },
     service,
+    authenticatedUser,
     fetchImpl: async () => { throw new Error('Zero-value orders must not contact a payment provider.') }
   })
 
@@ -313,12 +321,195 @@ test('confirms a fully discounted coupon order only after its deferred stage wit
   const creates = service.calls.filter((call) => call.name === 'create_store_coupon_order_atomic')
   assert.equal(creates[0].args.p_coupon_code, 'Dt2418')
   assert.equal(creates[0].args.p_subtotal_paise, 9900)
+  assert.equal(creates[0].args.p_customer_user_id, customerId)
   assert.equal(creates[0].args.p_idempotency_hash, creates[1].args.p_idempotency_hash)
   assert.equal(creates[0].args.p_request_hash, creates[1].args.p_request_hash)
   assert.equal(
     service.calls.some((call) => call.name === 'prepare_store_payment_attempt'),
     false
   )
+  const ownershipLinks = service.calls.filter(
+    (call) => call.name === 'link_store_order_to_verified_customer_service'
+  )
+  assert.equal(ownershipLinks.length, 1)
+  assert.equal(ownershipLinks[0].args.p_customer_id, customerId)
+  const finalization = service.calls.find(
+    (call) => call.name === 'finalize_store_coupon_order'
+  )
+  assert.equal(finalization.args.p_customer_user_id, customerId)
+})
+
+test('links a registered customer order before Razorpay', async () => {
+  const customerId = '123e4567-e89b-42d3-a456-426614174004'
+  const service = mockService({
+    create_store_order_atomic: () => internalOrder(),
+    link_store_order_to_verified_customer_service: () => true,
+    prepare_store_payment_attempt: () => paymentAttempt(),
+    attach_store_razorpay_order: () => ({ razorpayOrderId: 'order_abc123' })
+  })
+
+  const result = await createOrderHandler({
+    request: request(validHeaders()),
+    body: customerPayload(),
+    env: enabledEnv,
+    service,
+    authenticatedUser: {
+      id: customerId,
+      email_confirmed_at: '2026-12-12T00:00:00.000Z'
+    },
+    fetchImpl: async () => new Response(JSON.stringify({
+      id: 'order_abc123',
+      amount: 9900,
+      currency: 'INR',
+      receipt: 'TIA-receipt123',
+      status: 'created'
+    }), { status: 200 })
+  })
+
+  assert.equal(result.razorpayOrderId, 'order_abc123')
+  const ownershipLink = service.calls.find(
+    (call) => call.name === 'link_store_order_to_verified_customer_service'
+  )
+  assert.equal(ownershipLink.args.p_customer_id, customerId)
+})
+
+test('keeps an unregistered Google identity checkout as a secure guest order', async () => {
+  const customerId = '123e4567-e89b-42d3-a456-426614174007'
+  const service = mockService({
+    create_store_order_atomic: () => internalOrder(),
+    link_store_order_to_verified_customer_service: () => false,
+    prepare_store_payment_attempt: () => paymentAttempt(),
+    attach_store_razorpay_order: () => ({ razorpayOrderId: 'order_abc123' })
+  })
+
+  const result = await createOrderHandler({
+    request: request(validHeaders()),
+    body: customerPayload(),
+    env: enabledEnv,
+    service,
+    authenticatedUser: {
+      id: customerId,
+      email_confirmed_at: '2026-12-12T00:00:00.000Z'
+    },
+    fetchImpl: async () => new Response(JSON.stringify({
+      id: 'order_abc123',
+      amount: 9900,
+      currency: 'INR',
+      receipt: 'TIA-receipt123',
+      status: 'created'
+    }), { status: 200 })
+  })
+
+  assert.equal(result.razorpayOrderId, 'order_abc123')
+  assert.equal(
+    service.calls.some((call) => call.name === 'link_store_order_to_verified_customer_service'),
+    true
+  )
+})
+
+test('leaves unverified identities on the secure guest checkout path', async () => {
+  const customerId = '123e4567-e89b-42d3-a456-426614174008'
+  const service = mockService({
+    create_store_order_atomic: () => internalOrder(),
+    prepare_store_payment_attempt: () => paymentAttempt(),
+    attach_store_razorpay_order: () => ({ razorpayOrderId: 'order_abc123' })
+  })
+
+  const result = await createOrderHandler({
+    request: request(validHeaders()),
+    body: customerPayload(),
+    env: enabledEnv,
+    service,
+    authenticatedUser: { id: customerId, email_confirmed_at: null },
+    fetchImpl: async () => new Response(JSON.stringify({
+      id: 'order_abc123',
+      amount: 9900,
+      currency: 'INR',
+      receipt: 'TIA-receipt123',
+      status: 'created'
+    }), { status: 200 })
+  })
+
+  assert.equal(result.razorpayOrderId, 'order_abc123')
+  assert.equal(
+    service.calls.some((call) => call.name === 'link_store_order_to_verified_customer_service'),
+    false
+  )
+})
+
+test('fails checkout instead of silently skipping a missing ownership linker', async () => {
+  const customerId = '123e4567-e89b-42d3-a456-426614174005'
+  const service = mockService({
+    create_store_order_atomic: () => internalOrder()
+  })
+  const rpc = service.rpc.bind(service)
+  service.rpc = async (name, args) => {
+    if (name === 'link_store_order_to_verified_customer_service') {
+      service.calls.push({ name, args })
+      return { data: null, error: { code: 'PGRST202' } }
+    }
+    return rpc(name, args)
+  }
+
+  await assert.rejects(
+    createOrderHandler({
+      request: request(validHeaders()),
+      body: customerPayload({ deferPayment: true }),
+      env: enabledEnv,
+      service,
+      authenticatedUser: {
+        id: customerId,
+        email_confirmed_at: '2026-12-12T00:00:00.000Z'
+      },
+      fetchImpl: async () => { throw new Error('Deferred stage must not create payment.') }
+    }),
+    (error) => error.status === 503
+  )
+})
+
+test('retries ownership against the same idempotent order after a linker failure', async () => {
+  const customerId = '123e4567-e89b-42d3-a456-426614174009'
+  let createCount = 0
+  let linkCount = 0
+  const service = mockService({
+    create_store_order_atomic: () => internalOrder(createCount++ === 0),
+    get_store_order_status: () => ({ paymentStatus: 'pending', orderNumber })
+  })
+  const rpc = service.rpc.bind(service)
+  service.rpc = async (name, args) => {
+    if (name === 'link_store_order_to_verified_customer_service') {
+      service.calls.push({ name, args })
+      linkCount += 1
+      return linkCount === 1
+        ? { data: null, error: { code: '08006' } }
+        : { data: true, error: null }
+    }
+    return rpc(name, args)
+  }
+  const options = {
+    request: request(validHeaders()),
+    body: customerPayload({ deferPayment: true }),
+    env: enabledEnv,
+    service,
+    authenticatedUser: {
+      id: customerId,
+      email_confirmed_at: '2026-12-12T00:00:00.000Z'
+    },
+    fetchImpl: async () => { throw new Error('Deferred stage must not create payment.') }
+  }
+
+  await assert.rejects(
+    createOrderHandler(options),
+    (error) => error.status === 503
+  )
+  const retry = await createOrderHandler(options)
+
+  assert.equal(retry.paymentDeferred, true)
+  assert.equal(createCount, 2)
+  assert.equal(linkCount, 2)
+  const creates = service.calls.filter((call) => call.name === 'create_store_order_atomic')
+  assert.equal(creates[0].args.p_idempotency_hash, creates[1].args.p_idempotency_hash)
+  assert.equal(creates[0].args.p_request_hash, creates[1].args.p_request_hash)
 })
 
 test('creates a Razorpay order for the backend-confirmed partial coupon total', async () => {

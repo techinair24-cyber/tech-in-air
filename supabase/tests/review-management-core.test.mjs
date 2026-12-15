@@ -12,6 +12,7 @@ import {
   makeEditToken,
   normalizePhotoSelection,
   normalizeReviewInput,
+  resolveStoreReviewIdentity,
   validatePhotoPath,
 } from '../functions/review-management/core.mjs'
 
@@ -214,4 +215,19 @@ test('authenticated admins retain edit authorization and approval statuses', () 
   assert.equal(isReviewStatus('approved'), true)
   assert.equal(isReviewStatus('rejected'), true)
   assert.equal(isReviewStatus('invalid'), false)
+})
+
+test('prefers valid guest order credentials over a signed-in customer identity', () => {
+  const orderNumber = `TIA-${'A'.repeat(32)}`
+  const accessToken = 'B'.repeat(43)
+
+  assert.deepEqual(
+    resolveStoreReviewIdentity(orderNumber, accessToken, 'registered-customer-id'),
+    { type: 'guest', orderNumber, accessToken },
+  )
+  assert.deepEqual(
+    resolveStoreReviewIdentity(orderNumber, 'invalid-token', 'registered-customer-id'),
+    { type: 'registered', customerUserId: 'registered-customer-id' },
+  )
+  assert.equal(resolveStoreReviewIdentity(orderNumber, 'invalid-token', null), null)
 })

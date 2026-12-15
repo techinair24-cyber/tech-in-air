@@ -10,6 +10,33 @@ export class StoreCheckoutError extends Error {
   }
 }
 
+export function resolveStoreCheckoutAuthenticatedUser(authResult) {
+  if (authResult?.error) {
+    const status = authResult.error.status === 401 || authResult.error.status === 403
+      ? 401
+      : 503
+    throw new StoreCheckoutError(
+      'customer_auth_unavailable',
+      'We could not verify your sign-in. Please try again.',
+      status
+    )
+  }
+
+  const user = authResult?.data?.user
+  if (!user?.id) {
+    throw new StoreCheckoutError(
+      'invalid_customer_auth',
+      'Your sign-in session could not be verified. Please sign in again.',
+      401
+    )
+  }
+
+  return {
+    id: user.id,
+    email_confirmed_at: user.email_confirmed_at
+  }
+}
+
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const phonePattern = /^\+[1-9]\d{7,14}$/
 const customerRequirementsProductIds = new Set([
