@@ -147,7 +147,7 @@ export function isReviewStatus(status) {
   return ['pending', 'approved', 'rejected'].includes(status)
 }
 
-const adminReviewFields = 'id, customer_name, customer_type, college_name, education, project_type, company_name, service_name, rating, review_text, photo_paths, status, created_at'
+const adminReviewFields = 'id, customer_name, customer_type, college_name, education, project_type, company_name, service_name, rating, review_text, photo_paths, status, created_at, review_type, store_order_id, store_product_id, store_product_name, verified_purchase'
 const adminReviewStatuses = ['pending', 'approved', 'rejected']
 const defaultAdminPageSize = 25
 const maxAdminPageSize = 100

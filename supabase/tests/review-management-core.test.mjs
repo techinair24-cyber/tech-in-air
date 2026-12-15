@@ -51,6 +51,62 @@ test('review fields are trimmed and validated', () => {
   })
 })
 
+test('business and individual reviews require a service and normalize student fields', () => {
+  assert.deepEqual(normalizeReviewInput({
+    customerName: ' Business Customer ',
+    customerType: 'Business',
+    companyName: ' Example Co ',
+    serviceName: ' Website Development ',
+    rating: 4,
+    reviewText: 'A sufficiently detailed review.',
+  }), {
+    customerName: 'Business Customer',
+    customerType: 'Business',
+    collegeName: null,
+    education: null,
+    projectName: null,
+    companyName: 'Example Co',
+    serviceName: 'Website Development',
+    rating: 4,
+    reviewText: 'A sufficiently detailed review.',
+  })
+
+  assert.deepEqual(normalizeReviewInput({
+    customerName: 'Individual Customer',
+    customerType: 'Individual',
+    companyName: 'Ignored Co',
+    serviceName: 'Consultation',
+    rating: 5,
+    reviewText: 'An individual customer review.',
+  }), {
+    customerName: 'Individual Customer',
+    customerType: 'Individual',
+    collegeName: null,
+    education: null,
+    projectName: null,
+    companyName: null,
+    serviceName: 'Consultation',
+    rating: 5,
+    reviewText: 'An individual customer review.',
+  })
+})
+
+test('review validation rejects unsupported customer types and missing service names', () => {
+  assert.throws(() => normalizeReviewInput({
+    customerName: 'Name',
+    customerType: 'Other',
+    rating: 5,
+    reviewText: 'A sufficiently detailed review.',
+  }), /valid customer type/)
+
+  assert.throws(() => normalizeReviewInput({
+    customerName: 'Name',
+    customerType: 'Business',
+    rating: 5,
+    reviewText: 'A sufficiently detailed review.',
+  }), /valid service/)
+})
+
 test('review validation rejects unsupported education choices', () => {
   assert.throws(() => normalizeReviewInput({
     customerName: 'Name',

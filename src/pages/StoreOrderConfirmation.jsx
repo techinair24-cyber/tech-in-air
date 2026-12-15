@@ -524,7 +524,11 @@ export default function StoreOrderConfirmation() {
                   </dl>
                 )}
                 <div className="mt-4 space-y-3">
-                  {(order.items || []).map((item, index) => (
+                  {(order.items || []).map((item, index) => {
+                    const canReview = ['delivered', 'completed'].includes(order.orderStatus)
+                      && ['paid', 'free'].includes(order.paymentStatus)
+                      && item.productId
+                    return (
                     <article key={`${item.productId}-${index}`} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="min-w-0">
@@ -564,8 +568,19 @@ export default function StoreOrderConfirmation() {
                           </li>
                         )}
                       </ul>
+                      {canReview && (
+                        item.reviewed
+                          ? <p className="mt-4 text-xs font-semibold text-emerald-700 dark:text-emerald-300">Already reviewed</p>
+                          : <Link
+                              className="mt-4 inline-flex rounded-lg border border-blue-500/40 px-3 py-2 text-xs font-semibold text-blue-600 hover:bg-blue-500/10 dark:text-blue-300"
+                              to={`/reviews?orderNumber=${encodeURIComponent(order.orderNumber)}&productId=${encodeURIComponent(item.productId)}#write-review`}
+                            >
+                              Write a Review
+                            </Link>
+                      )}
                     </article>
-                  ))}
+                    )
+                  })}
                 </div>
               </section>
 

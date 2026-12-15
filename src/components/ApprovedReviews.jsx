@@ -8,6 +8,7 @@ import {
   Star,
   GraduationCap,
   Briefcase,
+  ShieldCheck,
 } from 'lucide-react'
 
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
@@ -64,9 +65,12 @@ export default function ApprovedReviews({
   limit,
   title = 'What Our Customers Say',
   variant,
+  filter = 'all',
+  productId,
 }) {
   const isHomepage = variant === 'home'
   const isReviewsPage = variant === 'reviews'
+  const isProduct = variant === 'product'
   const reduceMotion = useReducedMotion()
 
   const [reviews, setReviews] = useState([])
@@ -92,10 +96,16 @@ export default function ApprovedReviews({
         let query = supabase
           .from('reviews')
           .select(
-            'id, customer_name, customer_type, college_name, education, project_type, company_name, service_name, rating, review_text, photo_paths, created_at'
+            'id, customer_name, customer_type, college_name, education, project_type, company_name, service_name, rating, review_text, photo_paths, created_at, review_type, store_product_id, store_product_name, verified_purchase'
           )
           .eq('status', 'approved')
           .order('created_at', { ascending: false })
+
+        if (productId) {
+          query = query
+            .eq('review_type', 'store_product')
+            .eq('store_product_id', productId)
+        }
 
         if (hasLimit) {
           query = query.limit(limit)
@@ -159,9 +169,20 @@ export default function ApprovedReviews({
     return () => {
       isActive = false
     }
-  }, [limit, hasLimit, retryCount])
+  }, [limit, hasLimit, retryCount, productId])
 
-  const validRatings = reviews
+  const filteredReviews = reviews.filter((review) => {
+    if (filter === 'project') {
+      return review.review_type === 'project'
+        || (!review.review_type && review.project_type)
+    }
+    if (filter === 'store') {
+      return review.review_type === 'store_product'
+    }
+    return true
+  })
+
+  const validRatings = filteredReviews
     .map((review) => Number(review.rating))
     .filter((rating) =>
       Number.isFinite(rating) &&
@@ -182,7 +203,7 @@ export default function ApprovedReviews({
     ) : null
   }
 
-  if (!hasError && reviews.length === 0) {
+  if (!hasError && filteredReviews.length === 0 && !isProduct) {
     return isReviewsPage ? (
       <div className="container py-12 text-center text-[var(--muted)]">
         No approved customer reviews yet.
@@ -320,9 +341,22 @@ export default function ApprovedReviews({
             </div>
 
             <div className="reviews-total-count">
-              <strong>{reviews.length}</strong>
+              <strong>{filteredReviews.length}</strong>
               <span>Approved customer reviews</span>
             </div>
+          </div>
+        )}
+
+        {isProduct && (
+          <div className="mb-8 flex flex-wrap items-center gap-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-5 py-4">
+            <div className="flex items-center gap-2">
+              <Star size={20} fill="#F5B942" color="#F5B942" aria-hidden="true" />
+              <strong className="text-lg">{averageRating.toFixed(1)}</strong>
+              <span className="text-sm text-[var(--muted)]">average rating</span>
+            </div>
+            <span className="text-sm text-[var(--muted)]">
+              {filteredReviews.length} approved {filteredReviews.length === 1 ? 'review' : 'reviews'}
+            </span>
           </div>
         )}
 
@@ -346,6 +380,10 @@ export default function ApprovedReviews({
               Try Again
             </button>
           </div>
+        ) : filteredReviews.length === 0 && isProduct ? (
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-5 py-8 text-center text-sm text-[var(--muted)]">
+            No approved Store product reviews yet.
+          </div>
         ) : (
           <div
             className={`grid items-stretch gap-6 ${
@@ -354,7 +392,7 @@ export default function ApprovedReviews({
                 : 'md:grid-cols-2 lg:grid-cols-3'
             } ${isHomepage ? 'home-review-grid' : ''}`}
           >
-            {reviews.map((review, index) => {
+            {filteredReviews.map((review, index) => {
               const reviewText =
                 typeof review.review_text === 'string'
                   ? review.review_text
@@ -537,6 +575,20 @@ export default function ApprovedReviews({
                             </span>
                           )}
                         </>
+                      )}
+
+                      {review.review_type === 'store_product'
+                        && review.store_product_name && (
+                        <span className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-200">
+                          <ShieldCheck
+                            size={14}
+                            aria-hidden="true"
+                            className="shrink-0"
+                          />
+                          <span className="min-w-0 break-words">
+                            {review.store_product_name} · Verified Purchase
+                          </span>
+                        </span>
                       )}
 
                       {['Business', 'Individual'].includes(review.customer_type)

@@ -1,5 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { getCorsHeaders, isCorsOriginAllowed, parseCorsAllowedOrigins } from '../_shared/cors.mjs'
+import { sha256Hex } from '../_shared/storeCheckoutCore.mjs'
 import {
   getNextReviewStatus,
   isReviewStatus,
@@ -71,6 +72,46 @@ async function authorizeAdmin(request: Request) {
   })
 }
 
+async function authorizeStoreReviewCustomer(
+  request: Request,
+  body: RequestBody,
+) {
+  const authorization = request.headers.get('authorization')
+  if (authorization?.startsWith('Bearer ')) {
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')
+    const anonKey = Deno.env.get('SUPABASE_ANON_KEY')
+    if (!supabaseUrl || !anonKey) {
+      throw new RequestError('Customer authentication is unavailable.', 503)
+    }
+    const authClient = createClient(supabaseUrl, anonKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+      global: { headers: { Authorization: authorization } },
+    })
+    const { data, error } = await authClient.auth.getUser()
+    if (!error && data.user) {
+      return {
+        customerUserId: data.user.id,
+        accessTokenHash: null,
+        orderNumber: stringValue(body.orderNumber) || null,
+      }
+    }
+  }
+
+  const accessToken = stringValue(body.accessToken)
+  const orderNumber = stringValue(body.orderNumber)
+  if (
+    !/^[A-Za-z0-9_-]{43}$/.test(accessToken)
+    || !/^TIA-[A-F0-9]{32}$/.test(orderNumber)
+  ) {
+    throw new RequestError('Secure guest order access is required.', 401)
+  }
+  return {
+    customerUserId: null,
+    accessTokenHash: await sha256Hex(accessToken),
+    orderNumber,
+  }
+}
+
 function getClientIdentifier(request: Request) {
   const forwardedIp = request.headers.get('x-forwarded-for')?.split(',').at(-1)?.trim()
   return request.headers.get('cf-connecting-ip')
@@ -112,13 +153,13 @@ async function getCustomerReview(service: ReturnType<typeof getServiceClient>, t
     .eq('token_hash', tokenHash)
     .maybeSingle()
   if (credentialError) throw credentialError
-  if (!matchesActiveEditToken(credential, tokenHash)) {
+  if (!credential || !matchesActiveEditToken(credential, tokenHash)) {
     throw new RequestError('This edit link is invalid, revoked, or expired. Request a new link from Tech in Air.', 401)
   }
 
   const { data: review, error } = await service
     .from('reviews')
-    .select('id, customer_name, customer_type, college_name, education, project_type, company_name, service_name, rating, review_text, photo_paths, status')
+    .select('id, customer_name, customer_type, college_name, education, project_type, company_name, service_name, rating, review_text, photo_paths, status, review_type, store_order_id, store_product_id, store_product_name, verified_purchase')
     .eq('id', credential.review_id)
     .maybeSingle()
   if (error) throw error
@@ -133,7 +174,7 @@ async function getAdminReview(service: ReturnType<typeof getServiceClient>, revi
   if (!id || id.length > 100) throw new RequestError('A valid review is required.')
   const { data, error } = await service
     .from('reviews')
-    .select('id, customer_name, customer_type, college_name, education, project_type, company_name, service_name, rating, review_text, photo_paths, status')
+    .select('id, customer_name, customer_type, college_name, education, project_type, company_name, service_name, rating, review_text, photo_paths, status, review_type, store_order_id, store_product_id, store_product_name, verified_purchase')
     .eq('id', id)
     .maybeSingle()
   if (error) throw error
@@ -332,7 +373,7 @@ async function saveReview(
   if (isCustomer) updateQuery = updateQuery.eq('status', review.status)
 
   const { data: updatedReview, error: updateError } = await updateQuery
-    .select('id, customer_name, customer_type, college_name, education, project_type, company_name, service_name, rating, review_text, photo_paths, status')
+    .select('id, customer_name, customer_type, college_name, education, project_type, company_name, service_name, rating, review_text, photo_paths, status, review_type, store_order_id, store_product_id, store_product_name, verified_purchase')
     .maybeSingle()
   if (updateError) throw updateError
   if (!updatedReview) {
@@ -451,6 +492,57 @@ Deno.serve(async (request) => {
       return jsonResponse({ editToken: token }, 201)
     }
 
+    if (action === 'store-purchases') {
+      await enforceRateLimit(service, request, 'store-purchases', 30, 15 * 60)
+      const identity = await authorizeStoreReviewCustomer(request, body)
+      const { data, error } = await service.rpc(
+        'get_store_product_review_purchases',
+        {
+          p_customer_user_id: identity.customerUserId,
+          p_order_number: identity.customerUserId ? null : identity.orderNumber,
+          p_access_token_hash: identity.accessTokenHash,
+        },
+      )
+      if (error) throw error
+      if (!Array.isArray(data)) {
+        throw new Error('The eligible Store purchase response was invalid.')
+      }
+      return jsonResponse({ purchases: data })
+    }
+
+    if (action === 'store-purchase-create') {
+      await enforceRateLimit(service, request, 'review-create', 5, 60 * 60)
+      const identity = await authorizeStoreReviewCustomer(request, body)
+      const input = normalizeReviewInput({
+        ...body,
+        customerType: body.customerType,
+        serviceName: 'Store Product',
+      })
+      const productId = stringValue(body.productId)
+      if (!identity.orderNumber || !productId) {
+        throw new RequestError('Select an eligible purchased product.')
+      }
+      const token = makeEditToken()
+      const tokenHash = await hashEditToken(token)
+      const { error } = await service.rpc(
+        'create_store_product_customer_review',
+        {
+          p_customer_user_id: identity.customerUserId,
+          p_access_token_hash: identity.accessTokenHash,
+          p_order_number: identity.orderNumber,
+          p_product_id: productId,
+          p_customer_name: input.customerName,
+          p_customer_type: input.customerType,
+          p_company_name: input.companyName,
+          p_rating: input.rating,
+          p_review_text: input.reviewText,
+          p_edit_token_hash: tokenHash,
+        },
+      )
+      if (error) throw error
+      return jsonResponse({ editToken: token }, 201)
+    }
+
     if (action === 'customer-load') {
       await enforceRateLimit(
         service,
@@ -479,6 +571,10 @@ Deno.serve(async (request) => {
           projectName: review.project_type ?? '',
           companyName: review.company_name ?? '',
           serviceName: review.service_name ?? '',
+          reviewType: review.review_type ?? 'project',
+          storeProductId: review.store_product_id ?? '',
+          storeProductName: review.store_product_name ?? '',
+          verifiedPurchase: review.verified_purchase === true,
           rating: review.rating,
           reviewText: review.review_text,
           status: review.status,
@@ -513,7 +609,9 @@ Deno.serve(async (request) => {
         return jsonResponse({ ok: true })
       }
       const result = await saveReview(service, review, body, true)
-      return jsonResponse(result)
+      const customerReview = { ...result.review }
+      delete customerReview.store_order_id
+      return jsonResponse({ ...result, review: customerReview })
     }
 
     if (

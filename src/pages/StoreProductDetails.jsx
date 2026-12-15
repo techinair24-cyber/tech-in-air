@@ -21,6 +21,7 @@ import ResumeServiceConfigurator from '../components/store/ResumeServiceConfigur
 import GenericMarketplaceConfigurator from '../components/store/GenericMarketplaceConfigurator'
 import CareerProductConfigurator from '../components/store/CareerProductConfigurator'
 import StoreCustomerInputs from '../components/store/StoreCustomerInputs'
+import ApprovedReviews from '../components/ApprovedReviews'
 
 import {
   storeProducts,
@@ -386,13 +387,23 @@ function ProductDetails({ product, products }) {
     product.categoryId === 'career' &&
     product.careerServiceType !== 'resume'
   ) {
-    return <CareerProductConfigurator product={product} />
+    return (
+      <>
+        <CareerProductConfigurator product={product} />
+        <ApprovedReviews
+          title={`${product.name} customer reviews`}
+          variant="product"
+          productId={product.id}
+        />
+      </>
+    )
   }
 
   if (product.categoryId === 'career') {
     return (
-      <ResumeServiceConfigurator
-        product={product}
+      <>
+        <ResumeServiceConfigurator
+          product={product}
         countries={RESUME_MARKETS}
         selectedResumeType={selectedResumeType}
         setSelectedResumeType={setSelectedResumeType}
@@ -445,8 +456,14 @@ function ProductDetails({ product, products }) {
         onBuyNow={handleBuyNow}
         onWishlist={handleWishlist}
         feedback={feedback}
-        setFeedback={setFeedback}
-      />
+          setFeedback={setFeedback}
+        />
+        <ApprovedReviews
+          title={`${product.name} customer reviews`}
+          variant="product"
+          productId={product.id}
+        />
+      </>
     )
   }
 
@@ -1289,6 +1306,12 @@ function ProductDetails({ product, products }) {
         </div>
 
       </section>
+
+      <ApprovedReviews
+        title={`${product.name} customer reviews`}
+        variant="product"
+        productId={product.id}
+      />
 
       {/* Related products */}
       {relatedProducts.length > 0 && (

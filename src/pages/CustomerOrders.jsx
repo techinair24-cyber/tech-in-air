@@ -86,7 +86,29 @@ export default function CustomerOrders() {
             </dl>
             <h2 className="mt-6 font-bold">Services and items</h2>
             {Array.isArray(detail.items) && detail.items.length > 0
-              ? <ul className="mt-3 space-y-2">{detail.items.map((item, index) => <li key={item.productId || `${item.productName}-${index}`} className="flex min-w-0 flex-col gap-1 rounded-xl bg-[var(--surface)] p-3 text-sm sm:flex-row sm:items-center sm:justify-between"><span className="break-words font-medium">{item.productName || 'Order item'} <span className="text-[var(--muted)]">×{item.quantity}</span></span>{Number.isSafeInteger(item.totalPricePaise) && <span className="shrink-0">{formatStorePaise(item.totalPricePaise)}</span>}</li>)}</ul>
+              ? <ul className="mt-3 space-y-2">{detail.items.map((item, index) => {
+                const canReview = ['delivered', 'completed'].includes(detail.orderStatus)
+                  && ['paid', 'free'].includes(detail.paymentStatus)
+                  && item.productId
+                return (
+                  <li key={item.productId || `${item.productName}-${index}`} className="flex min-w-0 flex-col gap-3 rounded-xl bg-[var(--surface)] p-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+                    <span className="break-words font-medium">{item.productName || 'Order item'} <span className="text-[var(--muted)]">×{item.quantity}</span></span>
+                    <div className="flex flex-wrap items-center gap-3">
+                      {Number.isSafeInteger(item.totalPricePaise) && <span className="shrink-0">{formatStorePaise(item.totalPricePaise)}</span>}
+                      {canReview && (
+                        item.reviewed
+                          ? <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">Already reviewed</span>
+                          : <Link
+                              className="rounded-lg border border-blue-500/40 px-3 py-2 text-xs font-semibold text-blue-600 hover:bg-blue-500/10 dark:text-blue-300"
+                              to={`/reviews?orderNumber=${encodeURIComponent(orderNumber)}&productId=${encodeURIComponent(item.productId)}#write-review`}
+                            >
+                              Write a Review
+                            </Link>
+                      )}
+                    </div>
+                  </li>
+                )
+              })}</ul>
               : <p className="mt-3 text-sm text-[var(--muted)]">No item details are available for this order.</p>}
             {Array.isArray(detail.statusEvents) && detail.statusEvents.length > 0 && <section className="mt-6"><h2 className="font-bold">Order updates</h2><ol className="mt-3 space-y-2">{detail.statusEvents.map((event, index) => <li key={`${event.status}-${event.createdAt}-${index}`} className="flex flex-col gap-1 rounded-xl border border-[var(--border)] p-3 text-sm sm:flex-row sm:items-center sm:justify-between"><span className="font-medium capitalize">{statusLabel(event.status)}</span><time className="text-xs text-[var(--muted)]">{formatDate(event.createdAt)}</time></li>)}</ol></section>}
             {['paid','partially_refunded','refunded'].includes(detail.paymentStatus) && <Link className="primary-button mt-6 inline-flex" to={`/account/receipt/${encodeURIComponent(orderNumber)}`}>View payment receipt</Link>}

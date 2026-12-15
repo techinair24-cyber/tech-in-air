@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { Star, MessageSquare, ShieldCheck, Camera } from 'lucide-react'
 import ApprovedReviews from '../components/ApprovedReviews'
@@ -6,6 +6,7 @@ import CustomerReviews from '../components/CustomerReviews'
 
 export default function ReviewsPage() {
   const reducedMotion = useReducedMotion()
+  const [reviewFilter, setReviewFilter] = useState('all')
 
   return (
     <div className="reviews-premium">
@@ -44,9 +45,38 @@ export default function ReviewsPage() {
         </div>
       </header>
 
+      <div className="container pt-10">
+        <div
+          className="flex flex-wrap gap-2"
+          role="group"
+          aria-label="Review category"
+        >
+          {[
+            ['all', 'All Reviews'],
+            ['project', 'Project Reviews'],
+            ['store', 'Store Product Reviews'],
+          ].map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={reviewFilter === value}
+              onClick={() => setReviewFilter(value)}
+              className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${
+                reviewFilter === value
+                  ? 'border-blue-500 bg-blue-500 text-white'
+                  : 'border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:border-blue-500/50'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <ApprovedReviews
         title="What our customers say."
         variant="reviews"
+        filter={reviewFilter}
       />
 
       <section

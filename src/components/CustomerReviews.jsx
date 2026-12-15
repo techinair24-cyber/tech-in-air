@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { ImagePlus, UploadCloud, X } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import projects from '../data/projects'
 import {
   MAX_REVIEW_PHOTOS,
@@ -9,6 +9,7 @@ import {
   REVIEW_PHOTO_MIME_TYPES,
 } from '../lib/reviewPhotos'
 import { cancelReviewPhotoUploads, manageReview, uploadReviewPhotos } from '../lib/reviewManagement'
+import { getStoreOrderAccessToken } from '../lib/storeCheckoutApi'
 
 const initialForm = {
   customerName: '',
@@ -18,6 +19,8 @@ const initialForm = {
   projectName: '',
   companyName: '',
   serviceName: '',
+  storeOrderNumber: '',
+  storeProductId: '',
   rating: 0,
   review: '',
 }
@@ -30,12 +33,16 @@ const serviceOptions = [
   'Business Automation',
   'Website Maintenance',
   'Other Services',
+  'Store Product',
 ]
 
 const inputClasses =
   'mt-1.5 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 py-3 text-sm text-[var(--foreground)] transition duration-200 placeholder:text-[var(--muted)] focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/20'
 
 export default function CustomerReviews() {
+  const [searchParams] = useSearchParams()
+  const queryOrderNumber = searchParams.get('orderNumber') || ''
+  const queryProductId = searchParams.get('productId') || ''
   const [form, setForm] = useState(initialForm)
   const [selectedPhotos, setSelectedPhotos] = useState([])
   const [fieldErrors, setFieldErrors] = useState({})
@@ -45,6 +52,9 @@ export default function CustomerReviews() {
   const [isDraggingPhotos, setIsDraggingPhotos] = useState(false)
   const [uploadProgress, setUploadProgress] = useState(null)
   const [copyStatus, setCopyStatus] = useState('')
+  const [storePurchases, setStorePurchases] = useState([])
+  const [storePurchaseLoading, setStorePurchaseLoading] = useState(false)
+  const [storePurchaseError, setStorePurchaseError] = useState('')
   const photoInputRef = useRef(null)
   const photosRef = useRef(selectedPhotos)
   photosRef.current = selectedPhotos
@@ -52,6 +62,53 @@ export default function CustomerReviews() {
   useEffect(() => () => {
     photosRef.current.forEach(({ previewUrl }) => URL.revokeObjectURL(previewUrl))
   }, [])
+
+  useEffect(() => {
+    let active = true
+    setStorePurchaseLoading(true)
+    setStorePurchaseError('')
+
+    const accessToken = queryOrderNumber
+      ? getStoreOrderAccessToken(queryOrderNumber)
+      : null
+
+    manageReview('store-purchases', {
+      orderNumber: queryOrderNumber || undefined,
+      accessToken: accessToken || undefined,
+    }).then(({ purchases }) => {
+      if (!active) return
+      const nextPurchases = Array.isArray(purchases) ? purchases : []
+      setStorePurchases(nextPurchases)
+      const matchingPurchase = nextPurchases.find((purchase) =>
+        purchase.orderNumber === queryOrderNumber
+        && purchase.productId === queryProductId
+        && purchase.reviewed !== true
+      )
+      if (matchingPurchase) {
+        setForm((current) => ({
+          ...current,
+          customerType: current.customerType || 'Individual',
+          serviceName: 'Store Product',
+          storeOrderNumber: matchingPurchase.orderNumber,
+          storeProductId: matchingPurchase.productId,
+        }))
+      }
+    }).catch((error) => {
+      if (!active) return
+      console.error('Unable to load eligible Store purchases:', error)
+      setStorePurchaseError(
+        queryOrderNumber
+          ? 'This secure order link could not load eligible Store purchases.'
+          : 'Sign in to load your delivered Store purchases, or open a secure order link.'
+      )
+    }).finally(() => {
+      if (active) setStorePurchaseLoading(false)
+    })
+
+    return () => {
+      active = false
+    }
+  }, [queryOrderNumber, queryProductId])
 
   const updateField = (field, value) => {
     setForm((currentForm) => ({ ...currentForm, [field]: value }))
@@ -151,6 +208,16 @@ export default function CustomerReviews() {
       }
     }
 
+    if (form.serviceName === 'Store Product') {
+      const purchase = storePurchases.find((item) =>
+        item.orderNumber === form.storeOrderNumber
+        && item.productId === form.storeProductId
+      )
+      if (!purchase || purchase.reviewed) {
+        errors.serviceName = 'Select a delivered Store product that has not already been reviewed.'
+      }
+    }
+
     if (form.rating < 1 || form.rating > 5) {
       errors.rating = 'Please select a rating from 1 to 5 stars.'
     }
@@ -170,7 +237,13 @@ export default function CustomerReviews() {
     let reviewSaved = false
     let createdEditLink = ''
     try {
-      const { editToken } = await manageReview('create', {
+      const isStoreProductReview = form.serviceName === 'Store Product'
+      const accessToken = isStoreProductReview
+        ? getStoreOrderAccessToken(form.storeOrderNumber)
+        : null
+      const { editToken } = await manageReview(
+        isStoreProductReview ? 'store-purchase-create' : 'create',
+        {
         customerName: form.customerName.trim(),
         customerType: form.customerType,
         collegeName: form.customerType === 'Student'
@@ -188,9 +261,16 @@ export default function CustomerReviews() {
         serviceName: form.customerType !== 'Student'
           ? form.serviceName
           : null,
+        ...(isStoreProductReview
+          ? {
+              orderNumber: form.storeOrderNumber,
+              productId: form.storeProductId,
+              accessToken: accessToken || undefined,
+            }
+          : {}),
         rating: form.rating,
         reviewText,
-      })
+        })
       if (!editToken) throw new Error('The review submission did not return an edit link.')
       reviewSaved = true
       const nextEditLink = `${window.location.origin}/review/edit#${editToken}`
@@ -498,7 +578,12 @@ export default function CustomerReviews() {
                       required
                       value={form.serviceName}
                       onChange={(event) =>
-                        updateField('serviceName', event.target.value)
+                        setForm((current) => ({
+                          ...current,
+                          serviceName: event.target.value,
+                          storeOrderNumber: '',
+                          storeProductId: '',
+                        }))
                       }
                       className={inputClasses}
                       aria-invalid={Boolean(fieldErrors.serviceName)}
@@ -514,6 +599,69 @@ export default function CustomerReviews() {
                       ))}
                     </select>
 
+                    {fieldErrors.serviceName && (
+                      <span className="mt-1 block text-sm text-red-500">
+                        {fieldErrors.serviceName}
+                      </span>
+                    )}
+                  </label>
+                )}
+
+                {form.serviceName === 'Store Product' && (
+                  <label className="customer-review-full text-sm font-medium text-[var(--foreground)]">
+                    Delivered Store Product *
+
+                    <select
+                      required
+                      value={
+                        form.storeOrderNumber && form.storeProductId
+                          ? `${form.storeOrderNumber}:${form.storeProductId}`
+                          : ''
+                      }
+                      onChange={(event) => {
+                        const [storeOrderNumber, ...productParts] = event.target.value.split(':')
+                        const storeProductId = productParts.join(':')
+                        setForm((current) => ({
+                          ...current,
+                          storeOrderNumber,
+                          storeProductId,
+                        }))
+                        setFieldErrors((currentErrors) => ({
+                          ...currentErrors,
+                          serviceName: '',
+                        }))
+                      }}
+                      className={inputClasses}
+                      disabled={storePurchaseLoading}
+                      aria-invalid={Boolean(fieldErrors.serviceName)}
+                    >
+                      <option value="" disabled>
+                        {storePurchaseLoading
+                          ? 'Loading delivered purchases...'
+                          : 'Select your delivered Store product'}
+                      </option>
+                      {storePurchases.map((purchase) => (
+                        <option
+                          key={`${purchase.orderNumber}:${purchase.productId}`}
+                          value={`${purchase.orderNumber}:${purchase.productId}`}
+                          disabled={purchase.reviewed === true}
+                        >
+                          {purchase.productName} · {purchase.orderNumber}
+                          {purchase.reviewed ? ' · Already reviewed' : ''}
+                        </option>
+                      ))}
+                    </select>
+
+                    {storePurchaseError && (
+                      <span className="mt-1 block text-sm text-amber-700 dark:text-amber-300">
+                        {storePurchaseError}
+                      </span>
+                    )}
+                    {!storePurchaseLoading && !storePurchaseError && storePurchases.length === 0 && (
+                      <span className="mt-1 block text-sm text-slate-600 dark:text-slate-300">
+                        No eligible delivered Store purchases were found for this customer session.
+                      </span>
+                    )}
                     {fieldErrors.serviceName && (
                       <span className="mt-1 block text-sm text-red-500">
                         {fieldErrors.serviceName}
