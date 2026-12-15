@@ -74,6 +74,35 @@ test('validates customer contact, delivery and consent without accepting unknown
   )
 })
 
+test('validates optional per-service requirements and deferred payment requests', () => {
+  const valid = validateStoreCustomer(validPayload({
+    deferPayment: true,
+    serviceRequirements: [{
+      productId: 'career-fresher-resume',
+      requirements: 'Emphasize project experience.'
+    }]
+  }), policyVersions)
+  assert.equal(valid.deferPayment, true)
+  assert.deepEqual(valid.serviceRequirements, [{
+    productId: 'career-fresher-resume',
+    requirements: 'Emphasize project experience.'
+  }])
+
+  assert.throws(
+    () => validateStoreCustomer(validPayload({ deferPayment: 'true' }), policyVersions),
+    (error) => error.code === 'invalid_request'
+  )
+  assert.throws(
+    () => validateStoreCustomer(validPayload({
+      serviceRequirements: [{
+        productId: 'unrelated-product',
+        requirements: 'Notes'
+      }]
+    }), policyVersions),
+    (error) => error.code === 'invalid_requirements'
+  )
+})
+
 test('requires a valid WhatsApp number when WhatsApp delivery is selected', () => {
   assert.throws(
     () => validateStoreCustomer(validPayload({

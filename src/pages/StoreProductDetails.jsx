@@ -20,6 +20,7 @@ import StoreProductCard from '../components/StoreProductCard'
 import ResumeServiceConfigurator from '../components/store/ResumeServiceConfigurator'
 import GenericMarketplaceConfigurator from '../components/store/GenericMarketplaceConfigurator'
 import CareerProductConfigurator from '../components/store/CareerProductConfigurator'
+import StoreCustomerInputs from '../components/store/StoreCustomerInputs'
 
 import {
   storeProducts,
@@ -51,41 +52,18 @@ import {
   getResumeTypeForExperienceLevel
 } from '../data/resumeConfiguration'
 import { getCareerConfigurationPricing } from '../data/careerServices'
-import { createStoreCartEntry, getStoreEntryKey } from '../lib/storeCartEntries'
+import {
+  createStoreCartEntry,
+  getStoreEntryKey,
+  normalizeStoreCustomerRequirements
+} from '../lib/storeCartEntries'
 
-function getOriginalCartEntry(searchParams, productSlug) {
+function getOriginalCartEntry(searchParams, productSlug, cart) {
   if (searchParams.get('edit') !== '1') return null
-
-  const rawEntry = searchParams.get('cartEntry')
-  if (rawEntry) {
-    try {
-      const entry = JSON.parse(rawEntry)
-      if (entry?.productSlug === productSlug) return entry
-    } catch {
-      return null
-    }
-  }
-
-  return {
-    productSlug,
-    packageId: searchParams.get('package') || null,
-    countryCode: searchParams.get('country') || null,
-    resumeTypeId:
-      searchParams.get('resumeTypeId') ||
-      getResumeTypeForExperienceLevel(searchParams.get('experience')),
-    sectorId: searchParams.get('sector') || null,
-    industryId: searchParams.get('industry') || null,
-    jobRoleId: searchParams.get('roleId') || null,
-    otherJobRole: searchParams.get('otherRole') || null,
-    experienceLevelId: searchParams.get('experience') || null,
-    addOnIds: (searchParams.get('addOns') || '').split(',').filter(Boolean),
-    configuration: {
-      experienceBandId: searchParams.get('experienceBand') || null,
-      additionalJobRole: searchParams.get('additionalRole') || '',
-      additionalCountryCode: searchParams.get('additionalCountry') || null,
-      deliverySpeed: searchParams.get('deliverySpeed') || 'standard'
-    }
-  }
+  const cartItemId = searchParams.get('cartItemId')
+  return cart.find((entry) =>
+    entry.cartItemId === cartItemId && entry.productSlug === productSlug
+  ) || null
 }
 
 function ProductDetails({ product, products }) {
@@ -95,12 +73,29 @@ function ProductDetails({ product, products }) {
   const {
     addToCart,
     updateCartEntry,
+    cart,
+    getCartDocumentFileRecord,
     toggleWishlist,
     isInCart,
     isInWishlist
   } = useStore()
 
   const [feedback, setFeedback] = useState(null)
+  const originalEntry = getOriginalCartEntry(searchParams, product.slug, cart)
+  const [customerRequirements, setCustomerRequirements] = useState(() =>
+    normalizeStoreCustomerRequirements(originalEntry?.customerRequirements)
+  )
+  const [customerDocuments, setCustomerDocuments] = useState(() =>
+    originalEntry?.customerDocuments || []
+  )
+  const [documentFiles, setDocumentFiles] = useState(() => new Map(
+    (originalEntry?.customerDocuments || [])
+      .map((document) => [
+        document.clientUploadId,
+        getCartDocumentFileRecord(document.clientUploadId)
+      ])
+      .filter(([, record]) => record)
+  ))
 
   const [selectedResumeType, setSelectedResumeType] = useState(null)
   const [selectedCountry, setSelectedCountry] = useState(null)
@@ -109,6 +104,7 @@ function ProductDetails({ product, products }) {
   const [selectedIndustry, setSelectedIndustry] = useState(null)
   const [selectedRole, setSelectedRole] = useState(() => {
     const roleName = searchParams.get('role')
+    if (originalEntry?.jobRoleId) return originalEntry.jobRoleId
     return roleName
       ? RESUME_JOB_ROLES.find(
           (role) => role.name.toLowerCase() === roleName.toLowerCase()
@@ -138,14 +134,20 @@ function ProductDetails({ product, products }) {
   }, [selectedRole])
 
   useEffect(() => {
+    const configuration = originalEntry?.configuration || {}
+    const experienceLevelId = originalEntry
+      ? originalEntry.experienceLevelId
+      : searchParams.get('experience') || null
     if (
+      !originalEntry &&
       searchParams.get('edit') !== '1' &&
       !searchParams.has('resumeTypeId')
     ) return
-    const experienceLevelId = searchParams.get('experience') || null
     const inferredResumeTypeId =
       getResumeTypeForExperienceLevel(experienceLevelId)
-    const requestedResumeTypeId = searchParams.get('resumeTypeId')
+    const requestedResumeTypeId = originalEntry
+      ? originalEntry.resumeTypeId
+      : searchParams.get('resumeTypeId')
     const validRequestedResumeTypeId = RESUME_TYPES.some(
       (resumeType) => resumeType.id === requestedResumeTypeId
     )
@@ -154,23 +156,23 @@ function ProductDetails({ product, products }) {
     const resumeTypeId = inferredResumeTypeId || validRequestedResumeTypeId
 
     setSelectedResumeType(resumeTypeId)
-    setSelectedCountry(searchParams.get('country') || null)
-    setSelectedPackageId(searchParams.get('package') || null)
-    setSelectedSector(searchParams.get('sector') || null)
-    setSelectedIndustry(searchParams.get('industry') || null)
-    setSelectedRole(searchParams.get('roleId') || null)
-    setOtherRole(searchParams.get('otherRole') || '')
+    setSelectedCountry(originalEntry?.countryCode || searchParams.get('country') || null)
+    setSelectedPackageId(originalEntry?.packageId || searchParams.get('package') || null)
+    setSelectedSector(originalEntry?.sectorId || searchParams.get('sector') || null)
+    setSelectedIndustry(originalEntry?.industryId || searchParams.get('industry') || null)
+    setSelectedRole(originalEntry?.jobRoleId || searchParams.get('roleId') || null)
+    setOtherRole(originalEntry?.otherJobRole || searchParams.get('otherRole') || '')
     setSelectedExperience(
       resumeTypeId === inferredResumeTypeId ? experienceLevelId : null
     )
     setSelectedAddOns(
-      (searchParams.get('addOns') || '').split(',').filter(Boolean)
+      originalEntry?.addOnIds || (searchParams.get('addOns') || '').split(',').filter(Boolean)
     )
-    setExperienceBandId(searchParams.get('experienceBand') || null)
-    setAdditionalJobRole(searchParams.get('additionalRole') || '')
-    setAdditionalCountryCode(searchParams.get('additionalCountry') || null)
-    setDeliverySpeed(searchParams.get('deliverySpeed') || 'standard')
-  }, [searchParams])
+    setExperienceBandId(configuration.experienceBandId || searchParams.get('experienceBand') || null)
+    setAdditionalJobRole(configuration.additionalJobRole || searchParams.get('additionalRole') || '')
+    setAdditionalCountryCode(configuration.additionalCountryCode || searchParams.get('additionalCountry') || null)
+    setDeliverySpeed(configuration.deliverySpeed || searchParams.get('deliverySpeed') || 'standard')
+  }, [searchParams, originalEntry])
 
   const selectedPackage = selectedPackageId
     ? getPublishedPackage(
@@ -252,20 +254,53 @@ function ProductDetails({ product, products }) {
     selectedCountry,
     currentConfiguration
   )
+  const editedCartEntryKey = originalEntry
+    ? getStoreEntryKey(originalEntry)
+    : null
+  const otherCustomerDocuments = cart
+    .filter((entry) => getStoreEntryKey(entry) !== editedCartEntryKey)
+    .flatMap((entry) => entry.customerDocuments || [])
 
   function handleAddToCart() {
-    const originalEntry = getOriginalCartEntry(searchParams, product.slug)
-    const result = originalEntry
-      ? updateCartEntry(originalEntry, product, selectedPackage?.id, selectedCountry, currentConfiguration)
-      : addToCart(product, selectedPackage?.id, selectedCountry, currentConfiguration)
+    const currentEntry = getOriginalCartEntry(searchParams, product.slug, cart)
+    const customerData = {
+      customerRequirements,
+      customerDocuments,
+      filesById: documentFiles
+    }
+    const result = currentEntry
+      ? updateCartEntry(currentEntry, product, selectedPackage?.id, selectedCountry, currentConfiguration, customerData)
+      : addToCart(product, selectedPackage?.id, selectedCountry, currentConfiguration, customerData)
     setFeedback(result)
+    if (result.success && currentEntry) navigate('/store/cart')
   }
 
   function handleBuyNow() {
-    const originalEntry = getOriginalCartEntry(searchParams, product.slug)
-    const result = originalEntry
-      ? updateCartEntry(originalEntry, product, selectedPackage?.id, selectedCountry, currentConfiguration)
-      : addToCart(product, selectedPackage?.id, selectedCountry, currentConfiguration)
+    const currentEntry = getOriginalCartEntry(searchParams, product.slug, cart)
+    const customerData = {
+      customerRequirements,
+      customerDocuments,
+      filesById: documentFiles
+    }
+    if (inCart && !currentEntry) {
+      const checkoutEntry = createStoreCartEntry(
+        product,
+        selectedPackage?.id,
+        selectedCountry,
+        currentConfiguration,
+        resumePricing?.id
+      )
+      navigate('/store/checkout', {
+        state: {
+          checkoutScope: 'single',
+          checkoutEntryKey: getStoreEntryKey(checkoutEntry)
+        }
+      })
+      return
+    }
+    const result = currentEntry
+      ? updateCartEntry(currentEntry, product, selectedPackage?.id, selectedCountry, currentConfiguration, customerData)
+      : addToCart(product, selectedPackage?.id, selectedCountry, currentConfiguration, customerData)
 
     if (result.success) {
       const checkoutEntry = createStoreCartEntry(
@@ -393,6 +428,18 @@ function ProductDetails({ product, products }) {
         canPurchase={canPurchase}
         inCart={inCart}
         inWishlist={inWishlist}
+        editingCartItem={Boolean(originalEntry)}
+        customerRequirements={customerRequirements}
+        customerDocuments={customerDocuments}
+        documentFiles={documentFiles}
+        otherDocumentCount={otherCustomerDocuments.length}
+        duplicateDocuments={otherCustomerDocuments}
+        onCustomerRequirementsChange={setCustomerRequirements}
+        onCustomerDocumentsChange={(documents, files) => {
+          setCustomerDocuments(documents)
+          setDocumentFiles(files)
+        }}
+        getCartDocumentFileRecord={getCartDocumentFileRecord}
         onViewCart={() => navigate('/store/cart')}
         onAddToCart={handleAddToCart}
         onBuyNow={handleBuyNow}

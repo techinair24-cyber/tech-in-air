@@ -5,6 +5,8 @@ import {
   addStoreCartEntry,
   createStoreCartEntry,
   getStoreEntryKey,
+  normalizeStoreCustomerDocuments,
+  normalizeStoreCustomerRequirements,
   replaceStoreCartEntry
 } from './storeCartEntries.js'
 
@@ -117,5 +119,34 @@ test('single-product checkout uses the same cart identity as the saved selection
   assert.equal(
     getStoreEntryKey(checkoutEntry),
     getStoreEntryKey({ ...original, configuration: {} })
+  )
+})
+
+test('customer data is safe cart metadata and never retains file contents', () => {
+  const document = {
+    clientUploadId: '123e4567-e89b-42d3-a456-426614174002',
+    productId: 'career-linkedin-profile-services',
+    fileName: 'profile.pdf',
+    fileSizeBytes: 1024,
+    contentType: 'application/pdf',
+    contentSha256: 'a'.repeat(64),
+    file: { content: 'must not persist' },
+    storagePath: 'private/bucket/path'
+  }
+  const normalized = normalizeStoreCustomerDocuments([document])
+
+  assert.deepEqual(normalized, [{
+    clientUploadId: document.clientUploadId,
+    productId: document.productId,
+    fileName: document.fileName,
+    fileSizeBytes: document.fileSizeBytes,
+    contentType: document.contentType,
+    contentSha256: document.contentSha256
+  }])
+  assert.equal(JSON.stringify(normalized).includes('must not persist'), false)
+  assert.equal(JSON.stringify(normalized).includes('private/bucket/path'), false)
+  assert.equal(
+    normalizeStoreCustomerRequirements('x'.repeat(5001)).length,
+    5000
   )
 })

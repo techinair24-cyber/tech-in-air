@@ -10,7 +10,8 @@ import {
   getPublishedPackage,
   isPackagePurchasable,
   PRODUCT_STATUS,
-  RESUME_MARKETS
+  RESUME_MARKETS,
+  storeProducts
 } from '../data/storeProducts'
 import {
   getCartPriceBreakdown as calculateCartPriceBreakdown
@@ -18,6 +19,8 @@ import {
 import {
   addStoreCartEntry,
   getStoreEntryKey,
+  normalizeStoreCustomerDocuments,
+  normalizeStoreCustomerRequirements,
   replaceStoreCartEntry
 } from '../lib/storeCartEntries'
 import {
@@ -31,6 +34,11 @@ const StoreContext = createContext(null)
 const CART_STORAGE_KEY = 'tech-in-air-store-cart-v1'
 const WISHLIST_STORAGE_KEY = 'tech-in-air-store-wishlist-v1'
 const LEGACY_TEMPORARY_SLUG_PREFIX = 'test-'
+
+function createCartItemId() {
+  return globalThis.crypto?.randomUUID?.() ||
+    `cart-${Date.now()}-${Math.random().toString(36).slice(2)}`
+}
 
 function normalizeConfiguration(configuration) {
   if (!configuration || typeof configuration !== 'object' || Array.isArray(configuration)) {
@@ -79,6 +87,11 @@ function normalizeEntry(item) {
       : null
 
   return {
+    cartItemId:
+      typeof entry.cartItemId === 'string' &&
+      entry.cartItemId.length <= 64
+        ? entry.cartItemId
+        : createCartItemId(),
     productSlug: entry.productSlug,
     packageId:
       typeof entry.packageId === 'string' &&
@@ -105,7 +118,9 @@ function normalizeEntry(item) {
     quantity:
       Number.isSafeInteger(entry.quantity) && entry.quantity > 0
         ? entry.quantity
-        : 1
+        : 1,
+    customerRequirements: normalizeStoreCustomerRequirements(entry.customerRequirements),
+    customerDocuments: normalizeStoreCustomerDocuments(entry.customerDocuments)
   }
 }
 
@@ -189,6 +204,68 @@ export function StoreProvider({ children }) {
   const [wishlist, setWishlist] = useState(() =>
     readStorage(WISHLIST_STORAGE_KEY)
   )
+  const [documentFileRecords, setDocumentFileRecords] = useState(() => new Map())
+
+  function resolveCustomerData(productId, data, fallback = {}) {
+    return {
+      customerRequirements: normalizeStoreCustomerRequirements(
+        data && Object.prototype.hasOwnProperty.call(data, 'customerRequirements')
+          ? data.customerRequirements
+          : fallback.customerRequirements
+      ),
+      customerDocuments: normalizeStoreCustomerDocuments(
+        data && Object.prototype.hasOwnProperty.call(data, 'customerDocuments')
+          ? data.customerDocuments
+          : fallback.customerDocuments
+      )
+        .filter((document) => document.productId === productId)
+    }
+  }
+
+  function updateDocumentFileRecords(previous, oldDocuments, newDocuments, filesById) {
+    const next = new Map(previous)
+    const retainedIds = new Set(newDocuments.map((document) => document.clientUploadId))
+
+    for (const document of oldDocuments) {
+      if (!retainedIds.has(document.clientUploadId)) {
+        next.delete(document.clientUploadId)
+      }
+    }
+    if (filesById instanceof Map) {
+      for (const [clientUploadId, record] of filesById) {
+        if (retainedIds.has(clientUploadId) && record?.file) {
+          next.set(clientUploadId, record)
+        }
+      }
+    }
+    return next
+  }
+
+  function getCustomerDocumentValidationMessage(documents, replacingEntry = null) {
+    const replacingKey = replacingEntry ? getStoreEntryKey(replacingEntry) : null
+    const existingDocuments = cart
+      .filter((entry) => getStoreEntryKey(entry) !== replacingKey)
+      .flatMap((entry) => entry.customerDocuments || [])
+    if (existingDocuments.length + documents.length > 5) {
+      return 'You can select up to five supporting documents across the order.'
+    }
+
+    const ids = new Set()
+    const hashes = new Set(existingDocuments
+      .map((document) => document.contentSha256)
+      .filter(Boolean))
+    for (const document of documents) {
+      if (ids.has(document.clientUploadId)) {
+        return 'The order contains a duplicate supporting document.'
+      }
+      ids.add(document.clientUploadId)
+      if (document.contentSha256 && hashes.has(document.contentSha256)) {
+        return 'The same supporting document cannot be added more than once.'
+      }
+      if (document.contentSha256) hashes.add(document.contentSha256)
+    }
+    return ''
+  }
 
   // Persist cart
   useEffect(() => {
@@ -208,6 +285,7 @@ export function StoreProvider({ children }) {
         event.key === null
       ) {
         setCart(readStorage(CART_STORAGE_KEY))
+        setDocumentFileRecords(new Map())
       }
 
       if (
@@ -233,7 +311,13 @@ export function StoreProvider({ children }) {
     }
   }, [])
 
-  function addToCart(product, packageId, countryCode, configuration = {}) {
+  function addToCart(
+    product,
+    packageId,
+    countryCode,
+    configuration = {},
+    customerData
+  ) {
     const key = getProductKey(
       product,
       packageId,
@@ -291,6 +375,7 @@ export function StoreProvider({ children }) {
     }
 
     const selectedEntry = {
+      cartItemId: createCartItemId(),
       ...key,
       countryCode: countryCode || packageOption.countryCode || null,
       resumeTypeId: configuration.resumeTypeId || null,
@@ -307,16 +392,69 @@ export function StoreProvider({ children }) {
       configuration: normalizeConfiguration(configuration.configuration),
       quantity: Number.isSafeInteger(configuration.quantity) && configuration.quantity > 0
         ? configuration.quantity
-        : 1
+        : 1,
+      ...resolveCustomerData(product.id, customerData)
     }
-    if (cart.some((entry) => getStoreEntryKey(entry) === getStoreEntryKey(selectedEntry))) {
+    const selectedKey = getStoreEntryKey(selectedEntry)
+    const existingEntry = cart.find((entry) => getStoreEntryKey(entry) === selectedKey)
+    if (existingEntry && customerData === undefined) {
       return {
         success: true,
         message: 'This package is already in your cart.'
       }
     }
+    const documentValidationMessage = getCustomerDocumentValidationMessage(
+      selectedEntry.customerDocuments,
+      existingEntry
+    )
+    if (documentValidationMessage) {
+      return { success: false, message: documentValidationMessage }
+    }
+
+    if (existingEntry) {
+      const customerFields = resolveCustomerData(
+        product.id,
+        customerData,
+        existingEntry
+      )
+      const validationMessage = Object.prototype.hasOwnProperty.call(
+        customerData,
+        'customerDocuments'
+      )
+        ? getCustomerDocumentValidationMessage(
+            customerFields.customerDocuments,
+            existingEntry
+          )
+        : ''
+      if (validationMessage) {
+        return { success: false, message: validationMessage }
+      }
+      setCart((previous) => previous.map((entry) =>
+        getStoreEntryKey(entry) === selectedKey
+          ? { ...entry, ...customerFields }
+          : entry
+      ))
+      setDocumentFileRecords((previous) => updateDocumentFileRecords(
+        previous,
+        existingEntry.customerDocuments || [],
+        customerFields.customerDocuments,
+        customerData?.filesById
+      ))
+      return {
+        success: true,
+        message: 'Your service details were updated in the cart.'
+      }
+    }
 
     setCart((previous) => addStoreCartEntry(previous, selectedEntry))
+    if (customerData) {
+      setDocumentFileRecords((previous) => updateDocumentFileRecords(
+        previous,
+        [],
+        selectedEntry.customerDocuments,
+        customerData.filesById
+      ))
+    }
 
     return {
       success: true,
@@ -325,37 +463,51 @@ export function StoreProvider({ children }) {
   }
 
   function removeFromCart(target, packageId, countryCode) {
+    let removedEntries
     if (target && typeof target === 'object') {
       const targetKey = getStoreEntryKey(target)
-
+      removedEntries = cart.filter((entry) => getStoreEntryKey(entry) === targetKey)
       setCart((previous) =>
         previous.filter((entry) => getStoreEntryKey(entry) !== targetKey)
       )
-      return
-    }
-
-    const productSlug =
-      typeof target === 'string'
-        ? target
-        : null
-    const selectedPackageId = packageId || null
-    const selectedCountryCode = countryCode || null
-
-    setCart((previous) =>
-      previous.filter(
-        (entry) =>
-          !isEntrySelected(
-            entry,
-            productSlug,
-            selectedPackageId,
-            selectedCountryCode
-          )
+    } else {
+      const productSlug = typeof target === 'string' ? target : null
+      const selectedPackageId = packageId || null
+      const selectedCountryCode = countryCode || null
+      removedEntries = cart.filter((entry) =>
+        isEntrySelected(entry, productSlug, selectedPackageId, selectedCountryCode)
       )
-    )
+      setCart((previous) =>
+        previous.filter((entry) =>
+          !isEntrySelected(entry, productSlug, selectedPackageId, selectedCountryCode)
+        )
+      )
+    }
+    if (removedEntries.length > 0) {
+      const removedDocuments = removedEntries.flatMap((entry) => entry.customerDocuments || [])
+      setDocumentFileRecords((previous) => updateDocumentFileRecords(
+        previous,
+        removedDocuments,
+        [],
+        null
+      ))
+    }
   }
 
-  function updateCartEntry(originalEntry, product, packageId, countryCode, configuration = {}) {
-    if (!originalEntry) return addToCart(product, packageId, countryCode, configuration)
+  function updateCartEntry(
+    originalEntry,
+    product,
+    packageId,
+    countryCode,
+    configuration = {},
+    customerData
+  ) {
+    if (!originalEntry) {
+      return addToCart(product, packageId, countryCode, configuration, customerData)
+    }
+    const originalKey = getStoreEntryKey(originalEntry)
+    const currentEntry = cart.find((entry) => getStoreEntryKey(entry) === originalKey) ||
+      originalEntry
 
     const key = getProductKey(product, packageId, countryCode)
     const packageOption = key
@@ -384,6 +536,7 @@ export function StoreProvider({ children }) {
     }
 
     const replacement = {
+      cartItemId: currentEntry.cartItemId || createCartItemId(),
       ...key,
       countryCode: countryCode || packageOption.countryCode || null,
       resumeTypeId: configuration.resumeTypeId || null,
@@ -400,16 +553,83 @@ export function StoreProvider({ children }) {
       configuration: normalizeConfiguration(configuration.configuration),
       quantity: Number.isSafeInteger(configuration.quantity) && configuration.quantity > 0
         ? configuration.quantity
-        : 1
+        : 1,
+      ...resolveCustomerData(product.id, customerData, currentEntry)
+    }
+    const replacementKey = getStoreEntryKey(replacement)
+    const documentValidationMessage = customerData &&
+      Object.prototype.hasOwnProperty.call(customerData, 'customerDocuments')
+      ? getCustomerDocumentValidationMessage(
+          replacement.customerDocuments,
+          currentEntry
+        )
+      : ''
+    if (documentValidationMessage) {
+      return { success: false, message: documentValidationMessage }
+    }
+    if (cart.some((entry) =>
+      getStoreEntryKey(entry) === replacementKey &&
+      getStoreEntryKey(entry) !== originalKey
+    )) {
+      return {
+        success: false,
+        message: 'This exact configuration is already in your cart. Edit that cart item instead.'
+      }
     }
     setCart((previous) =>
-      replaceStoreCartEntry(previous, originalEntry, replacement)
+      replaceStoreCartEntry(previous, currentEntry, replacement)
     )
+    setDocumentFileRecords((previous) => updateDocumentFileRecords(
+      previous,
+      currentEntry.customerDocuments || [],
+      replacement.customerDocuments,
+      customerData?.filesById
+    ))
 
     return {
       success: true,
       message: 'Cart configuration updated.'
     }
+  }
+
+  function updateCartCustomerData(target, productId, customerData) {
+    const targetKey = getStoreEntryKey(target)
+    const currentEntry = cart.find((entry) => getStoreEntryKey(entry) === targetKey)
+    if (!currentEntry) {
+      return { success: false, message: 'This cart item is no longer available.' }
+    }
+    const product = storeProducts.find((item) => item.slug === currentEntry.productSlug)
+    if (!product || product.id !== productId) {
+      return { success: false, message: 'The service association for this cart item is invalid.' }
+    }
+    const updated = {
+      ...currentEntry,
+      ...resolveCustomerData(productId, customerData, currentEntry)
+    }
+    const documentValidationMessage = customerData &&
+      Object.prototype.hasOwnProperty.call(customerData, 'customerDocuments')
+      ? getCustomerDocumentValidationMessage(
+          updated.customerDocuments,
+          currentEntry
+        )
+      : ''
+    if (documentValidationMessage) {
+      return { success: false, message: documentValidationMessage }
+    }
+    setCart((previous) => previous.map((entry) =>
+      getStoreEntryKey(entry) === targetKey ? updated : entry
+    ))
+    setDocumentFileRecords((previous) => updateDocumentFileRecords(
+      previous,
+      currentEntry.customerDocuments || [],
+      updated.customerDocuments,
+      customerData?.filesById
+    ))
+    return { success: true, message: 'Service details updated.' }
+  }
+
+  function getCartDocumentFileRecord(clientUploadId) {
+    return documentFileRecords.get(clientUploadId) || null
   }
 
   function isInCart(productSlug, packageId, countryCode, configuration = null) {
@@ -434,6 +654,7 @@ export function StoreProvider({ children }) {
   // Clear cart
   function clearCart() {
     setCart([])
+    setDocumentFileRecords(new Map())
   }
 
   function addToWishlist(product, packageId, countryCode, configuration = {}) {
@@ -678,6 +899,9 @@ export function StoreProvider({ children }) {
     return {
       ...product,
       cartEntry: entry,
+      customerRequirements: normalizeStoreCustomerRequirements(entry.customerRequirements),
+      customerDocuments: normalizeStoreCustomerDocuments(entry.customerDocuments)
+        .filter((document) => document.productId === product.id),
       selectedPackage: product.categoryId === 'career' && selectedPackage
         ? {
             ...selectedPackage,
@@ -731,6 +955,8 @@ export function StoreProvider({ children }) {
     addToCart,
     removeFromCart,
     updateCartEntry,
+    updateCartCustomerData,
+    getCartDocumentFileRecord,
     isInCart,
     clearCart,
 

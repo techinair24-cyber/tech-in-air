@@ -183,6 +183,91 @@ test('creates an internal order and Razorpay order using only authoritative pais
   )
 })
 
+test('defers payment initiation until after requirements and document upload stage', async () => {
+  const service = mockService({
+    create_store_order_atomic: () => internalOrder(),
+    save_store_customer_service_requirements: () => true
+  })
+  let providerCalls = 0
+  const result = await createOrderHandler({
+    request: request(validHeaders()),
+    body: customerPayload({
+      deferPayment: true,
+      serviceRequirements: [{
+        productId: 'career-fresher-resume',
+        requirements: 'Emphasize project experience.'
+      }]
+    }),
+    env: enabledEnv,
+    service,
+    fetchImpl: async () => {
+      providerCalls += 1
+      throw new Error('Payment provider must not be called in deferred stage.')
+    }
+  })
+  assert.deepEqual(result, {
+    orderNumber,
+    paymentStatus: 'pending',
+    paymentDeferred: true
+  })
+  assert.equal(providerCalls, 0)
+  assert.equal(
+    service.calls.some((call) => call.name === 'prepare_store_payment_attempt'),
+    false
+  )
+  const requirementsRpc = service.calls.find(
+    (call) => call.name === 'save_store_customer_service_requirements'
+  )
+  assert.equal(requirementsRpc.args.p_requirements, 'Emphasize project experience.')
+  assert.deepEqual(requirementsRpc.args.p_product_ids, ['career-fresher-resume'])
+})
+
+test('deferred and payment stages reuse the same idempotent internal order', async () => {
+  let createCount = 0
+  const service = mockService({
+    create_store_order_atomic: () => internalOrder(createCount++ === 0),
+    save_store_customer_service_requirements: () => true,
+    get_store_order_status: () => ({ paymentStatus: 'pending', orderNumber }),
+    prepare_store_payment_attempt: () => paymentAttempt(),
+    attach_store_razorpay_order: () => ({ razorpayOrderId: 'order_abc123' })
+  })
+  const body = customerPayload({
+    deferPayment: true,
+    serviceRequirements: [{
+      productId: 'career-fresher-resume',
+      requirements: 'Focus on leadership.'
+    }]
+  })
+  const deferred = await createOrderHandler({
+    request: request(validHeaders()),
+    body,
+    env: enabledEnv,
+    service,
+    fetchImpl: async () => { throw new Error('Deferred stage must not create payment.') }
+  })
+  const payment = await createOrderHandler({
+    request: request(validHeaders()),
+    body: { ...body, deferPayment: false },
+    env: enabledEnv,
+    service,
+    fetchImpl: async () => new Response(JSON.stringify({
+      id: 'order_abc123',
+      amount: 9900,
+      currency: 'INR',
+      receipt: 'TIA-receipt123',
+      status: 'created'
+    }), { status: 200 })
+  })
+  const createCalls = service.calls.filter(
+    (call) => call.name === 'create_store_order_atomic'
+  )
+  assert.equal(deferred.paymentDeferred, true)
+  assert.equal(payment.razorpayOrderId, 'order_abc123')
+  assert.equal(createCount, 2)
+  assert.equal(createCalls[0].args.p_idempotency_hash, createCalls[1].args.p_idempotency_hash)
+  assert.equal(createCalls[0].args.p_request_hash, createCalls[1].args.p_request_hash)
+})
+
 test('guest checkout saves optional notes against the selected service without an account link', async () => {
   const service = mockService({
     create_store_order_atomic: () => internalOrder(),

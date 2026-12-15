@@ -99,6 +99,9 @@ function createRequestHashInput(order) {
     customer: order.customer,
     deliveryMethod: order.deliveryMethod,
     additionalRequirements: order.additionalRequirements,
+    ...(order.serviceRequirements.length > 0
+      ? { serviceRequirements: order.serviceRequirements }
+      : {}),
     consentSnapshot: {
       termsVersion: order.consentSnapshot.termsVersion,
       privacyVersion: order.consentSnapshot.privacyVersion,
@@ -221,12 +224,20 @@ export async function createOrderHandler({
       'career-linkedin-profile-services',
       'career-resume-review-update-services'
     ].includes(productId))
-  if (order.additionalRequirements && serviceProductIds.length > 0) {
+  const requirementsToSave = order.serviceRequirements.length > 0
+    ? order.serviceRequirements
+    : order.additionalRequirements && serviceProductIds.length > 0
+      ? [{
+          productIds: [...new Set(serviceProductIds)],
+          requirements: order.additionalRequirements
+        }]
+      : []
+  for (const requirement of requirementsToSave) {
     const savedRequirements = await rpc(service, 'save_store_customer_service_requirements', {
       p_order_number: orderData.orderNumber,
       p_access_token_hash: accessTokenHash,
-      p_requirements: order.additionalRequirements,
-      p_product_ids: [...new Set(serviceProductIds)]
+      p_requirements: requirement.requirements,
+      p_product_ids: requirement.productIds || [requirement.productId]
     })
     if (savedRequirements !== true) {
       throw new StoreCheckoutError(
@@ -270,6 +281,14 @@ export async function createOrderHandler({
         paymentStatus: 'paid',
         alreadyPaid: true
       }
+    }
+  }
+
+  if (order.deferPayment) {
+    return {
+      orderNumber: orderData.orderNumber,
+      paymentStatus: 'pending',
+      paymentDeferred: true
     }
   }
 

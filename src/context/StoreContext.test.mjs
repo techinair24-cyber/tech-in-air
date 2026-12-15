@@ -82,6 +82,17 @@ test('StoreProvider initializes empty, legacy and configured storage and exposes
           productSlug: 'linkedin-profile-services',
           packageId: 'india-linkedin-optimization',
           countryCode: 'india',
+          customerRequirements: 'Emphasize product strategy experience.',
+          customerDocuments: [{
+            clientUploadId: '123e4567-e89b-42d3-a456-426614174002',
+            productId: 'career-linkedin-profile-services',
+            fileName: 'profile.pdf',
+            fileSizeBytes: 1024,
+            contentType: 'application/pdf',
+            contentSha256: 'a'.repeat(64),
+            file: { content: 'must not persist' },
+            storagePath: 'private/bucket/path'
+          }],
           configuration: {
             careerServiceType: 'linkedin',
             linkedinServiceOption: 'optimization',
@@ -139,6 +150,17 @@ test('StoreProvider initializes empty, legacy and configured storage and exposes
           .careerPricing.totalPaise,
         29800
       )
+      const linkedinItem = pricedEntries.find(
+        (item) => item.slug === 'linkedin-profile-services'
+      )
+      assert.equal(linkedinItem.customerRequirements, 'Emphasize product strategy experience.')
+      assert.deepEqual(linkedinItem.customerDocuments.map((document) => document.fileName), ['profile.pdf'])
+      assert.equal(
+        store.getCartDocumentFileRecord('123e4567-e89b-42d3-a456-426614174002'),
+        null
+      )
+      assert.equal(JSON.stringify(linkedinItem.cartEntry).includes('must not persist'), false)
+      assert.equal(JSON.stringify(linkedinItem.cartEntry).includes('private/bucket/path'), false)
     })
   } finally {
     await server.close()

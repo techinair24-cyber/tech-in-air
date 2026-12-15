@@ -1,4 +1,5 @@
 
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -34,13 +35,36 @@ import {
   RESUME_TYPES
 } from '../data/resumeConfiguration'
 import { getStoreEntryKey } from '../lib/storeCartEntries'
+import StoreCustomerInputs from '../components/store/StoreCustomerInputs'
 
 function CartItem({ product }) {
   const {
     removeFromCart,
     addToWishlist,
-    isInWishlist
+    isInWishlist,
+    cart,
+    getCartDocumentFileRecord,
+    updateCartCustomerData
   } = useStore()
+  const [customerRequirements, setCustomerRequirements] = useState(
+    product.customerRequirements || ''
+  )
+  const [customerDocuments, setCustomerDocuments] = useState(
+    product.customerDocuments || []
+  )
+  const [documentFiles, setDocumentFiles] = useState(() => new Map(
+    (product.customerDocuments || [])
+      .map((document) => [
+        document.clientUploadId,
+        getCartDocumentFileRecord(document.clientUploadId)
+      ])
+      .filter(([, record]) => record)
+  ))
+  const [detailFeedback, setDetailFeedback] = useState('')
+  const currentEntryKey = getStoreEntryKey(product.cartEntry)
+  const otherDocuments = cart
+    .filter((entry) => getStoreEntryKey(entry) !== currentEntryKey)
+    .flatMap((entry) => entry.customerDocuments || [])
 
   const category = getStoreCategory(product.categoryId)
 
@@ -75,26 +99,29 @@ function CartItem({ product }) {
     `/store/product/${encodeURIComponent(product.slug)}`
   const editParams = new URLSearchParams({
     edit: '1',
-    country: countryCode || '',
-    package: packageOption?.id || '',
-    resumeTypeId: product.cartEntry?.resumeTypeId || '',
-    sector: product.cartEntry?.sectorId || '',
-    industry: product.cartEntry?.industryId || '',
-    roleId: product.cartEntry?.jobRoleId || '',
-    otherRole: product.cartEntry?.otherJobRole || '',
-    experience: product.cartEntry?.experienceLevelId || '',
-    addOns: (product.cartEntry?.addOnIds || []).join(','),
-    pricingConfigId: product.cartEntry?.pricingConfigId || '',
-    experienceBand: product.cartEntry?.configuration?.experienceBandId || '',
-    additionalRole: product.cartEntry?.configuration?.additionalJobRole || '',
-    additionalCountry: product.cartEntry?.configuration?.additionalCountryCode || '',
-    deliverySpeed: product.cartEntry?.configuration?.deliverySpeed || '',
-    serviceConfig: JSON.stringify({
-      ...resumeConfiguration,
-      ...product.cartEntry?.configuration
-    }),
-    cartEntry: JSON.stringify(product.cartEntry)
+    cartItemId: product.cartEntry?.cartItemId || ''
   })
+
+  function saveRequirements() {
+    const result = updateCartCustomerData(product.cartEntry, product.id, {
+      customerRequirements
+    })
+    if (!result.success) setDetailFeedback(result.message)
+  }
+
+  function updateDocuments(documents, filesById) {
+    const result = updateCartCustomerData(product.cartEntry, product.id, {
+      customerDocuments: documents,
+      filesById
+    })
+    if (!result.success) {
+      setDetailFeedback(result.message)
+      return
+    }
+    setCustomerDocuments(documents)
+    setDocumentFiles(filesById)
+    setDetailFeedback('')
+  }
 
   function moveToWishlist() {
     const result = addToWishlist(
@@ -195,7 +222,8 @@ function CartItem({ product }) {
                 {product.cartEntry.experienceLevelId && <div>
                   Experience: {RESUME_EXPERIENCE_LEVELS.find((item) => item.id === product.cartEntry.experienceLevelId)?.name || 'To be confirmed'}
                 </div>}
-                {product.cartEntry.configuration?.linkedinServiceOption && (
+                {product.careerServiceType === 'linkedin' &&
+                  product.cartEntry.configuration?.linkedinServiceOption && (
                   <div>LinkedIn: {product.cartEntry.configuration.linkedinServiceOption === 'complete-setup' ? 'Complete profile setup' : 'Existing profile optimization'}</div>
                 )}
                 {product.cartEntry.configuration?.serviceId && (
@@ -235,6 +263,28 @@ function CartItem({ product }) {
         </div>
 
       </div>
+
+      {product.categoryId === 'career' && (
+        <div className="mt-5 border-t border-[var(--foreground)]/10 pt-5">
+          <StoreCustomerInputs
+            productId={product.id}
+            serviceName={product.name}
+            customerRequirements={customerRequirements}
+            customerDocuments={customerDocuments}
+            filesById={documentFiles}
+            otherDocumentCount={otherDocuments.length}
+            duplicateDocuments={otherDocuments}
+            onRequirementsChange={setCustomerRequirements}
+            onRequirementsBlur={saveRequirements}
+            onDocumentsChange={updateDocuments}
+          />
+          {detailFeedback && (
+            <p role="alert" className="mt-3 text-sm text-red-600">
+              {detailFeedback}
+            </p>
+          )}
+        </div>
+      )}
 
       {/* Cart item actions */}
       <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-[var(--foreground)]/10 pt-4">

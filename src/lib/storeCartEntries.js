@@ -1,3 +1,58 @@
+const customerServiceIds = new Set([
+  'career-fresher-resume',
+  'career-linkedin-profile-services',
+  'career-resume-review-update-services'
+])
+
+const documentMimeTypes = new Set([
+  'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'image/jpeg',
+  'image/png'
+])
+
+const documentIdPattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+
+export function normalizeStoreCustomerRequirements(value) {
+  return typeof value === 'string' ? value.slice(0, 5000) : ''
+}
+
+export function normalizeStoreCustomerDocuments(value) {
+  if (!Array.isArray(value)) return []
+
+  return value
+    .filter((document) =>
+      document &&
+      typeof document === 'object' &&
+      !Array.isArray(document) &&
+      documentIdPattern.test(document.clientUploadId || '') &&
+      customerServiceIds.has(document.productId) &&
+      typeof document.fileName === 'string' &&
+      document.fileName.length > 0 &&
+      document.fileName.length <= 255 &&
+      !/[\/\\\u0000-\u001f]/.test(document.fileName) &&
+      Number.isSafeInteger(document.fileSizeBytes) &&
+      document.fileSizeBytes > 0 &&
+      document.fileSizeBytes <= 10 * 1024 * 1024 &&
+      documentMimeTypes.has(document.contentType) &&
+      (typeof document.contentSha256 === 'undefined' ||
+        typeof document.contentSha256 === 'string' &&
+        (document.contentSha256 === '' ||
+          /^[0-9a-f]{64}$/.test(document.contentSha256)))
+    )
+    .slice(0, 5)
+    .map((document) => ({
+      clientUploadId: document.clientUploadId,
+      productId: document.productId,
+      fileName: document.fileName,
+      fileSizeBytes: document.fileSizeBytes,
+      contentType: document.contentType,
+      contentSha256: document.contentSha256 || ''
+    }))
+}
+
 export function getStoreEntryKey(entry) {
   return JSON.stringify([
     entry.productSlug,

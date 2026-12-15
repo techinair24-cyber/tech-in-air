@@ -5,12 +5,10 @@ import {
   ArrowLeft,
   ArrowRight,
   CreditCard,
-  FileText,
   Lock,
   PackageCheck,
   ShoppingBag,
-  Trash2,
-  Upload
+  FileText
 } from 'lucide-react'
 
 import { useStore } from '../context/StoreContext'
@@ -27,8 +25,6 @@ import {
 import { formatStorePaise } from '../lib/storePricing'
 import {
   formatStoreCustomerDocumentSize,
-  getStoreCustomerDocumentError,
-  getStoreCustomerDocumentMimeType,
   hashStoreCustomerDocument
 } from '../lib/storeCustomerDocuments.mjs'
 import { priceStoreCheckoutItems } from '../lib/storeCheckoutPricing.mjs'
@@ -42,19 +38,10 @@ import {
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
 
-const CUSTOMER_REQUIREMENTS_SERVICES = {
-  'career-fresher-resume': {
-    name: 'Professional & Fresher Resume Services',
-    prompt: 'Share your education, qualifications, skills, experience, achievements, target role, and preferred resume market.'
-  },
-  'career-linkedin-profile-services': {
-    name: 'LinkedIn Profile Services',
-    prompt: 'Share your LinkedIn profile URL, target roles, headline or summary preferences, skills, and experience to highlight.'
-  },
-  'career-resume-review-update-services': {
-    name: 'Resume Review & Update Services',
-    prompt: 'Describe what you would like reviewed or updated, your target roles, relevant experience, and any special instructions.'
-  }
+const CUSTOMER_SERVICE_NAMES = {
+  'career-fresher-resume': 'Professional & Fresher Resume Services',
+  'career-linkedin-profile-services': 'LinkedIn Profile Services',
+  'career-resume-review-update-services': 'Resume Review & Update Services'
 }
 
 const initialCustomer = {
@@ -85,8 +72,7 @@ function restoreCheckoutDraft(state) {
       whatsapp: text(customer.whatsapp, 24),
       useSamePhoneForWhatsApp: customer.useSamePhoneForWhatsApp === true
     },
-    deliveryMethod,
-    additionalRequirements: text(draft.additionalRequirements, 5000)
+    deliveryMethod
   }
 }
 
@@ -122,20 +108,49 @@ function CheckoutInput({ label, hint, ...props }) {
   )
 }
 
-function CheckoutTextarea({ label, ...props }) {
-  return (
-    <label className="block text-sm font-medium">
-      {label}
-      <textarea
-        {...props}
-        className="mt-2 min-h-28 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-3 text-sm text-[var(--foreground)] outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
-      />
-    </label>
-  )
-}
-
 function selectionName(items, id) {
   return items.find((item) => item.id === id)?.name || null
+}
+
+function makeServiceRequirements(products) {
+  const grouped = new Map()
+  for (const product of products) {
+    if (!Object.prototype.hasOwnProperty.call(CUSTOMER_SERVICE_NAMES, product.id)) continue
+    const requirements = product.customerRequirements?.trim()
+    if (!requirements) continue
+    const entries = grouped.get(product.id) || []
+    entries.push({
+      packageName: product.selectedPackage?.name || 'Selected service',
+      requirements
+    })
+    grouped.set(product.id, entries)
+  }
+
+  const result = Array.from(grouped, ([productId, entries]) => ({
+    productId,
+    requirements: entries.length === 1
+      ? entries[0].requirements
+      : entries.map((entry, index) =>
+          `Cart item ${index + 1} (${entry.packageName}):\n${entry.requirements}`
+        ).join('\n\n')
+  }))
+  return result
+}
+
+function makeSupportingDocuments(products, getFileRecord) {
+  return products.flatMap((product) =>
+    (product.customerDocuments || []).map((document) => {
+      const fileRecord = getFileRecord(document.clientUploadId)
+      return {
+        ...document,
+        id: document.clientUploadId,
+        file: fileRecord?.file || null,
+        status: fileRecord?.file ? 'selected' : 'missing_file',
+        progress: 0,
+        documentId: null
+      }
+    })
+  )
 }
 
 function uploadFileWithProgress({ file, mimeType, signedUrl, onProgress }) {
@@ -249,7 +264,8 @@ function CheckoutOrderLine({ product, pricingItem }) {
         {resumeType && <div><dt className="inline font-semibold">Resume type: </dt><dd className="inline">{resumeType}</dd></div>}
         {experience && <div><dt className="inline font-semibold">Experience: </dt><dd className="inline">{experience}</dd></div>}
         {role && <div><dt className="inline font-semibold">Target role: </dt><dd className="inline">{role}</dd></div>}
-        {entry.configuration?.linkedinServiceOption && (
+        {product.careerServiceType === 'linkedin' &&
+          entry.configuration?.linkedinServiceOption && (
           <div>
             <dt className="inline font-semibold">LinkedIn: </dt>
             <dd className="inline">
@@ -300,13 +316,16 @@ export default function StoreCheckout() {
   const { profile, isVerified } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
-  const { cart, getCartProducts, removeFromCart } = useStore()
+  const {
+    cart,
+    getCartProducts,
+    removeFromCart,
+    getCartDocumentFileRecord,
+    updateCartCustomerData
+  } = useStore()
   const restoredDraft = restoreCheckoutDraft(location.state)
   const [customer, setCustomer] = useState(() => restoredDraft?.customer || initialCustomer)
   const [deliveryMethod, setDeliveryMethod] = useState(() => restoredDraft?.deliveryMethod || 'email')
-  const [additionalRequirements, setAdditionalRequirements] = useState(
-    () => restoredDraft?.additionalRequirements || ''
-  )
   const [consent, setConsent] = useState({
     termsAccepted: false,
     privacyAccepted: false,
@@ -320,25 +339,14 @@ export default function StoreCheckout() {
   const [checkoutStatus, setCheckoutStatus] = useState('')
   const [errorMessage, setErrorMessage] = useState('')
   const [isBusy, setIsBusy] = useState(false)
-  const [supportingDocuments, setSupportingDocuments] = useState([])
-  const [selectedDocumentServiceId, setSelectedDocumentServiceId] = useState('')
   const [documentOrderNumber, setDocumentOrderNumber] = useState('')
-  const [documentError, setDocumentError] = useState('')
+  const [uploadDecisionRequired, setUploadDecisionRequired] = useState(false)
   const checkoutInFlight = useRef(false)
   const paymentResponseReceived = useRef(false)
   const paymentOutcomeHint = useRef(null)
   const razorpayInstance = useRef(null)
-
-  useEffect(() => {
-    if (!isVerified || !profile) return
-    setCustomer((previous) => ({
-      ...previous,
-      fullName: previous.fullName || profile.fullName || '',
-      email: previous.email || profile.email || '',
-      phone: previous.phone || profile.mobilePhone || '',
-      whatsapp: previous.whatsapp || profile.mobilePhone || ''
-    }))
-  }, [isVerified, profile])
+  const excludedDocumentIds = useRef(new Set())
+  const removedDocumentIds = useRef(new Set())
 
   const cartProducts = useMemo(
     () => getCartProducts(storeProducts),
@@ -352,28 +360,26 @@ export default function StoreCheckout() {
         getStoreEntryKey(product.cartEntry) === singleEntryKey
       )
     : cartProducts
-  const customerServiceProducts = [
-    ...new Map(
-      checkoutProducts
-        .filter((product) =>
-          Object.prototype.hasOwnProperty.call(CUSTOMER_REQUIREMENTS_SERVICES, product.id)
-        )
-        .map((product) => [product.id, product])
-    ).values()
-  ]
-  const defaultDocumentServiceId =
-    customerServiceProducts.some((product) => product.id === selectedDocumentServiceId)
-      ? selectedDocumentServiceId
-      : customerServiceProducts[0]?.id || ''
-  const requirementsPlaceholder = customerServiceProducts.length === 0
-    ? 'Share any information that will help us fulfill your selected service. Do not include passwords, OTPs, or confidential credentials.'
-    : customerServiceProducts.length === 1
-      ? CUSTOMER_REQUIREMENTS_SERVICES[customerServiceProducts[0].id].prompt
-      : 'For the selected services, share relevant education, qualifications, skills, work experience, achievements, preferred roles, LinkedIn URLs, and any special instructions.'
   const hasMissingItems = singleEntryKey
     ? checkoutProducts.length !== 1
     : cart.length !== cartProducts.length
   const checkoutItems = checkoutProducts.map(makeCheckoutItem)
+  const serviceRequirements = makeServiceRequirements(checkoutProducts)
+  const [supportingDocuments, setSupportingDocuments] = useState(() =>
+    makeSupportingDocuments(checkoutProducts, getCartDocumentFileRecord)
+  )
+
+  useEffect(() => {
+    if (!isVerified || !profile) return
+    setCustomer((previous) => ({
+      ...previous,
+      fullName: previous.fullName || profile.fullName || '',
+      email: previous.email || profile.email || '',
+      phone: previous.phone || profile.mobilePhone || '',
+      whatsapp: previous.whatsapp || profile.mobilePhone || ''
+    }))
+  }, [isVerified, profile])
+
   const checkoutPricing = useMemo(() => {
     if (hasMissingItems || checkoutItems.length === 0) return null
     try {
@@ -433,79 +439,31 @@ export default function StoreCheckout() {
     }))
   }
 
-  function addSupportingDocuments(event) {
-    const files = Array.from(event.target.files || [])
-    const additions = []
-    const errors = []
-    let selectedCount = supportingDocuments.length
-    for (const file of files) {
-      const validationError = getStoreCustomerDocumentError(file, selectedCount)
-      if (validationError) {
-        errors.push(`${file.name}: ${validationError}`)
-        continue
-      }
-      additions.push({
-        id: crypto.randomUUID(),
-        file,
-        productId: defaultDocumentServiceId,
-        mimeType: getStoreCustomerDocumentMimeType(file.name),
-        status: 'selected',
-        progress: 0,
-        documentId: null
-      })
-      selectedCount += 1
-    }
-    if (additions.length > 0) {
-      setSupportingDocuments((previous) => [...previous, ...additions])
-    }
-    setDocumentError(errors.join(' '))
-    event.target.value = ''
-  }
-
-  async function removeSupportingDocument(document) {
-    if (isBusy) return
-    setDocumentError('')
-    if (document.documentId && documentOrderNumber) {
-      try {
-        const tokens = await getCheckoutAttemptTokens(checkoutItems)
-        const { data, error } = await invokeStoreFunction('store-customer-documents', {
-          body: {
-            action: 'remove',
-            orderNumber: documentOrderNumber,
-            documentId: document.documentId
-          },
-          headers: { 'X-Store-Order-Token': tokens.accessToken }
-        })
-        if (error || data?.ok !== true) {
-          throw new Error(data?.error || 'The uploaded document could not be removed.')
-        }
-      } catch (error) {
-        setDocumentError(error?.message || 'The uploaded document could not be removed.')
-        return
-      }
-    }
-    setSupportingDocuments((previous) =>
-      previous.filter((item) => item.id !== document.id)
-    )
-  }
-
   async function uploadSupportingDocuments(orderNumber, accessToken) {
-    if (supportingDocuments.length === 0) return
-    setDocumentOrderNumber(orderNumber)
-    setDocumentError('')
-
     for (const document of supportingDocuments) {
-      if (document.status === 'uploaded') continue
+      if (
+        document.status === 'uploaded' ||
+        excludedDocumentIds.current.has(document.id)
+      ) continue
       try {
+        if (!document.file) {
+          throw new Error('The file is unavailable. Re-select it from your cart.')
+        }
         const contentSha256 = await hashStoreCustomerDocument(document.file)
+        if (
+          document.contentSha256 &&
+          document.contentSha256 !== contentSha256
+        ) {
+          throw new Error('The selected file no longer matches the saved document.')
+        }
         const prepared = await invokeStoreFunction('store-customer-documents', {
           body: {
             action: 'prepare-upload',
             orderNumber,
             productId: document.productId,
             clientUploadId: document.id,
-            fileName: document.file.name,
-            contentType: document.mimeType,
+            fileName: document.fileName,
+            contentType: document.contentType,
             fileSizeBytes: document.file.size,
             contentSha256
           },
@@ -530,7 +488,7 @@ export default function StoreCheckout() {
           }
           await uploadFileWithProgress({
             file: document.file,
-            mimeType: document.mimeType,
+            mimeType: document.contentType,
             signedUrl,
             onProgress: (progress) => setSupportingDocuments((previous) =>
               previous.map((item) =>
@@ -564,9 +522,78 @@ export default function StoreCheckout() {
         setSupportingDocuments((previous) => previous.map((item) =>
           item.id === document.id ? { ...item, status: 'error' } : item
         ))
-        setDocumentError(`${document.file.name}: ${message}`)
-        throw new Error(`${document.file.name}: ${message}`)
+        throw new Error(`${document.fileName}: ${message}`)
       }
+    }
+  }
+
+  async function continueWithoutFailedDocuments() {
+    if (isBusy) return
+    const failedDocuments = supportingDocuments.filter((document) =>
+      document.status !== 'uploaded' &&
+      document.status !== 'removed' &&
+      !excludedDocumentIds.current.has(document.id)
+    )
+    if (failedDocuments.length === 0 && removedDocumentIds.current.size === 0) {
+      setUploadDecisionRequired(false)
+      return
+    }
+
+    setIsBusy(true)
+    setErrorMessage('')
+    try {
+      const tokens = await getCheckoutAttemptTokens(checkoutItems)
+      for (const document of failedDocuments) {
+        if (!document.documentId || !documentOrderNumber) continue
+        const { data, error } = await invokeStoreFunction('store-customer-documents', {
+          body: {
+            action: 'remove',
+            orderNumber: documentOrderNumber,
+            documentId: document.documentId
+          },
+          headers: { 'X-Store-Order-Token': tokens.accessToken }
+        })
+        if (error || data?.ok !== true) {
+          throw new Error(
+            data?.error ||
+            error?.message ||
+            `The failed document ${document.fileName} could not be cleaned up. Retry or try again later.`
+          )
+        }
+        setSupportingDocuments((previous) => previous.map((item) =>
+          item.id === document.id ? { ...item, status: 'removed' } : item
+        ))
+        excludedDocumentIds.current.add(document.id)
+        removedDocumentIds.current.add(document.id)
+      }
+
+      const failedIds = new Set([
+        ...failedDocuments.map((document) => document.id),
+        ...removedDocumentIds.current
+      ])
+      for (const product of checkoutProducts) {
+        const remainingDocuments = (product.customerDocuments || [])
+          .filter((document) => !failedIds.has(document.clientUploadId))
+        const result = updateCartCustomerData(
+          product.cartEntry,
+          product.id,
+          { customerDocuments: remainingDocuments }
+        )
+        if (!result.success) throw new Error(result.message)
+      }
+      failedIds.forEach((id) => excludedDocumentIds.current.add(id))
+      setSupportingDocuments((previous) =>
+        previous.filter((document) => !failedIds.has(document.id))
+      )
+      setUploadDecisionRequired(false)
+      setCheckoutStatus('Proceeding without the failed optional documents…')
+      setIsBusy(false)
+      checkoutInFlight.current = false
+      await handleSubmit()
+    } catch (error) {
+      setErrorMessage(error?.message || 'Failed documents could not be removed safely.')
+      setIsBusy(false)
+      checkoutInFlight.current = false
     }
   }
 
@@ -576,8 +603,7 @@ export default function StoreCheckout() {
       state: {
         checkoutDraft: {
           customer,
-          deliveryMethod,
-          additionalRequirements
+          deliveryMethod
         },
         outcomeHint
       }
@@ -585,7 +611,7 @@ export default function StoreCheckout() {
   }
 
   async function handleSubmit(event) {
-    event.preventDefault()
+    event?.preventDefault()
     if (
       !consent.termsAccepted ||
       !consent.privacyAccepted ||
@@ -603,19 +629,93 @@ export default function StoreCheckout() {
     setCheckoutStatus('Preparing your secure order…')
 
     try {
-      const tokens = await getCheckoutAttemptTokens(checkoutItems)
+      if (serviceRequirements.some((entry) => entry.requirements.length > 5000)) {
+        throw new Error('Combined requirements for the same service must be 5000 characters or fewer.')
+      }
       const requestBody = {
         customer: {
           ...customer,
           whatsapp: customer.useSamePhoneForWhatsApp ? customer.phone : customer.whatsapp
         },
         deliveryMethod,
-        additionalRequirements,
+        serviceRequirements,
         consent,
         items: checkoutItems
       }
+      const documentIds = supportingDocuments
+        .filter((document) => !excludedDocumentIds.current.has(document.id))
+        .map((document) => document.id)
+      if (documentIds.length > 5 || new Set(documentIds).size !== documentIds.length) {
+        throw new Error('The order contains invalid or duplicate supporting documents. Review your cart.')
+      }
+      const documentHashes = supportingDocuments
+        .filter((document) => !excludedDocumentIds.current.has(document.id))
+        .map((document) => document.contentSha256)
+        .filter(Boolean)
+      if (new Set(documentHashes).size !== documentHashes.length) {
+        throw new Error('The same document is selected more than once. Review your cart.')
+      }
+      const tokens = await getCheckoutAttemptTokens(checkoutItems)
+      const { data: orderData, error: orderError } = await invokeStoreFunction('store-create-order', {
+        body: { ...requestBody, deferPayment: true },
+        headers: {
+          'Idempotency-Key': tokens.idempotencyKey,
+          'X-Store-Order-Token': tokens.accessToken
+        }
+      })
+      if (orderError || !orderData) {
+        throw new Error(orderData?.error || 'A secure order could not be created.')
+      }
+      if (typeof orderData.orderNumber !== 'string') {
+        throw new Error('The secure order reference was invalid.')
+      }
+      if (orderData.orderNumber) {
+        setDocumentOrderNumber(orderData.orderNumber)
+        storeOrderAccessToken(orderData.orderNumber, tokens.accessToken)
+      }
+      if (orderData.alreadyPaid || orderData.paymentStatus === 'paid') {
+        navigateToOrderStatus(orderData.orderNumber, tokens.accessToken)
+        return
+      }
+      if (orderData.paymentStatus === 'verification_pending') {
+        setCheckoutStatus(orderData.message || 'Order status is being reconciled.')
+        navigateToOrderStatus(orderData.orderNumber, tokens.accessToken, 'pending')
+        return
+      }
+
+      const missingFiles = supportingDocuments.filter((document) =>
+        !excludedDocumentIds.current.has(document.id) &&
+        document.status !== 'uploaded' &&
+        !document.file
+      )
+      if (missingFiles.length > 0) {
+        setSupportingDocuments((previous) => previous.map((document) =>
+          missingFiles.some((missing) => missing.id === document.id)
+            ? { ...document, status: 'missing_file' }
+            : document
+        ))
+        setUploadDecisionRequired(true)
+        setCheckoutStatus('Some selected files were not restored after refresh. Re-select them from your cart, or choose to continue without them.')
+        setIsBusy(false)
+        checkoutInFlight.current = false
+        return
+      }
+
+      try {
+        setCheckoutStatus('Uploading your supporting documents securely…')
+        await uploadSupportingDocuments(orderData.orderNumber, tokens.accessToken)
+      } catch (error) {
+        setUploadDecisionRequired(true)
+        setCheckoutStatus('An optional document could not be uploaded. Choose whether to retry or continue without failed documents.')
+        setErrorMessage(error?.message || 'Document upload failed. Choose retry or continue without failed documents.')
+        setIsBusy(false)
+        checkoutInFlight.current = false
+        return
+      }
+
+      setCheckoutStatus('Preparing secure payment…')
       const { data, error } = await invokeStoreFunction('store-create-order', {
-        body: requestBody,
+        body: { ...requestBody, deferPayment: false },
         headers: {
           'Idempotency-Key': tokens.idempotencyKey,
           'X-Store-Order-Token': tokens.accessToken
@@ -623,14 +723,6 @@ export default function StoreCheckout() {
       })
       if (error || !data) {
         throw new Error(data?.error || 'A secure payment order could not be created.')
-      }
-      if (data.orderNumber) {
-        storeOrderAccessToken(data.orderNumber, tokens.accessToken)
-      }
-      try {
-        await uploadSupportingDocuments(data.orderNumber, tokens.accessToken)
-      } catch {
-        setCheckoutStatus('Some optional documents could not be uploaded. Continuing securely without them…')
       }
       if (data.paymentStatus === 'verification_pending') {
         setCheckoutStatus(data.message || 'Payment order status is being reconciled.')
@@ -732,6 +824,7 @@ export default function StoreCheckout() {
     consent.cancellationRefundAccepted &&
     Boolean(pricing) &&
     !hasMissingItems &&
+    !uploadDecisionRequired &&
     !isBusy
 
   return (
@@ -873,128 +966,7 @@ export default function StoreCheckout() {
           </div>
 
           <div className="rounded-3xl border border-[var(--border)] bg-[var(--card)] p-5 sm:p-7">
-            <div className="mb-5">
-              <p className="text-xs font-bold uppercase tracking-[0.14em] text-blue-500">02 · Service details</p>
-              <h2 className="mt-2 text-xl font-bold">Your Requirements</h2>
-              <p className="mt-1 text-sm leading-6 text-[var(--muted)]">
-                Share helpful background for your selected service. Both options are completely optional.
-              </p>
-            </div>
-
-            <CheckoutTextarea
-              label="Additional Information (Optional)"
-              name="additionalRequirements"
-              maxLength={5000}
-              value={additionalRequirements}
-              onChange={(event) => setAdditionalRequirements(event.target.value)}
-              placeholder={requirementsPlaceholder}
-            />
-            <p className="mt-2 text-xs text-[var(--muted)]">
-              {additionalRequirements.length}/5000 characters. Never share passwords or one-time codes.
-            </p>
-
-            {customerServiceProducts.length > 0 && (
-              <div className="mt-6 border-t border-[var(--border)] pt-6">
-                <div className="text-sm font-medium">
-                  <p>Upload Supporting Documents (Optional)</p>
-                  <p className="mt-1 text-xs font-normal text-[var(--muted)]">
-                    Add existing resumes, supporting documents, or relevant images. Up to five files, 10 MB each.
-                  </p>
-                  {customerServiceProducts.length > 1 && (
-                    <select
-                      value={defaultDocumentServiceId}
-                      onChange={(event) => setSelectedDocumentServiceId(event.target.value)}
-                      className="mt-3 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-3 text-sm text-[var(--foreground)] outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 sm:max-w-md"
-                    >
-                      {customerServiceProducts.map((product) => (
-                        <option key={product.id} value={product.id}>{product.name}</option>
-                      ))}
-                    </select>
-                  )}
-                  {customerServiceProducts.length === 1 && (
-                    <span className="mt-2 block text-xs font-medium text-[var(--foreground)]">
-                      For: {customerServiceProducts[0].name}
-                    </span>
-                  )}
-                </div>
-
-                <label className="mt-4 flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-blue-500/50 bg-blue-500/[0.04] px-4 py-4 text-sm font-semibold text-blue-600 transition hover:bg-blue-500/10 dark:text-blue-300">
-                  <Upload size={18} aria-hidden="true" />
-                  Choose documents
-                  <input
-                    type="file"
-                    className="sr-only"
-                    accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/jpeg,image/png"
-                    multiple
-                    disabled={isBusy || supportingDocuments.length >= 5}
-                    onChange={addSupportingDocuments}
-                  />
-                </label>
-                <p className="mt-2 text-xs text-[var(--muted)]">
-                  PDF, DOC, DOCX, JPG, JPEG, or PNG · {supportingDocuments.length}/5 files selected
-                </p>
-
-                {supportingDocuments.length > 0 && (
-                  <ul className="mt-4 space-y-3">
-                    {supportingDocuments.map((document) => (
-                      <li
-                        key={document.id}
-                        className="flex items-start gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3"
-                      >
-                        <FileText size={18} className="mt-0.5 shrink-0 text-blue-500" aria-hidden="true" />
-                        <div className="min-w-0 flex-1">
-                          <p className="break-all text-sm font-medium">{document.file.name}</p>
-                          <p className="mt-1 text-xs text-[var(--muted)]">
-                            {formatStoreCustomerDocumentSize(document.file.size)}
-                            {' · '}
-                            {CUSTOMER_REQUIREMENTS_SERVICES[document.productId]?.name}
-                            {' · '}
-                            {document.status === 'uploaded'
-                              ? 'Uploaded securely'
-                              : document.status === 'uploading'
-                                ? `Uploading ${document.progress}%`
-                                : document.status === 'error'
-                                  ? 'Upload needs attention'
-                                  : 'Ready to upload'}
-                          </p>
-                          {document.status === 'uploading' && (
-                            <progress
-                              className="mt-2 h-2 w-full accent-blue-600"
-                              max="100"
-                              value={document.progress}
-                              aria-label={`Uploading ${document.file.name}`}
-                            />
-                          )}
-                        </div>
-                        <button
-                          type="button"
-                          aria-label={`Remove ${document.file.name}`}
-                          disabled={isBusy}
-                          onClick={() => removeSupportingDocument(document)}
-                          className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-[var(--muted)] transition hover:bg-red-500/10 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                          <Trash2 size={17} aria-hidden="true" />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-
-                {documentError && (
-                  <p role="alert" className="mt-3 rounded-xl bg-red-500/10 p-3 text-sm text-red-600 dark:text-red-300">
-                    {documentError}
-                  </p>
-                )}
-              </div>
-            )}
-
-            <p className="mt-5 rounded-xl border border-blue-500/20 bg-blue-500/[0.06] p-4 text-xs leading-5 text-[var(--muted)]">
-              <strong className="text-[var(--foreground)]">Privacy notice:</strong> Information and documents submitted here are private and will only be used to fulfill your order.
-            </p>
-          </div>
-
-          <div className="rounded-3xl border border-[var(--border)] bg-[var(--card)] p-5 sm:p-7">
-            <p className="text-xs font-bold uppercase tracking-[0.14em] text-blue-500">03 · Before you continue</p>
+            <p className="text-xs font-bold uppercase tracking-[0.14em] text-blue-500">02 · Before you continue</p>
             <h2 className="mt-2 text-xl font-bold">Policies and consent</h2>
             <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
               Review the Terms &amp; Conditions, Privacy Policy and Store cancellation policy before continuing. The accepted policy versions are recorded with your order.
@@ -1044,7 +1016,7 @@ export default function StoreCheckout() {
           <div className="rounded-3xl border border-[var(--border)] bg-[var(--card)] p-5 sm:p-7">
             <div className="flex items-center justify-between gap-4">
               <div>
-                <p className="text-xs font-bold uppercase tracking-[0.14em] text-blue-500">04 · Your selection</p>
+                <p className="text-xs font-bold uppercase tracking-[0.14em] text-blue-500">03 · Your selection</p>
                 <h2 className="mt-2 text-xl font-bold">Order summary</h2>
               </div>
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-500/10 text-blue-500">
@@ -1133,7 +1105,7 @@ export default function StoreCheckout() {
           <div className="rounded-3xl border border-[var(--border)] bg-[var(--card)] p-5 sm:p-7">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="text-xs font-bold uppercase tracking-[0.14em] text-blue-500">05 · Secure payment</p>
+                <p className="text-xs font-bold uppercase tracking-[0.14em] text-blue-500">04 · Secure payment</p>
                 <h2 className="mt-2 text-xl font-bold">Payment</h2>
               </div>
               <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm font-bold tracking-tight text-[var(--foreground)]">
@@ -1170,6 +1142,91 @@ export default function StoreCheckout() {
                   : 'Unavailable while online payments are disabled. No payment method is currently offered.'}
               </p>
             </div>
+            {supportingDocuments.length > 0 && (
+              <div className="mt-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+                <p className="text-sm font-semibold">Supporting document upload status</p>
+                <ul className="mt-3 space-y-3">
+                  {supportingDocuments.map((document) => (
+                    <li key={document.id} className="flex items-start gap-2 text-xs">
+                      <FileText size={16} className="mt-0.5 shrink-0 text-blue-500" aria-hidden="true" />
+                      <div className="min-w-0 flex-1">
+                        <p className="break-all font-medium">{document.fileName}</p>
+                        <p className="mt-1 text-[var(--muted)]">
+                          {formatStoreCustomerDocumentSize(document.fileSizeBytes)}
+                          {' · '}
+                          {CUSTOMER_SERVICE_NAMES[document.productId] || 'Service document'}
+                          {' · '}
+                          {document.status === 'uploaded'
+                            ? 'Uploaded securely'
+                            : document.status === 'uploading'
+                              ? `Uploading ${document.progress}%`
+                              : document.status === 'missing_file'
+                                ? 'Re-selection required'
+                                : document.status === 'error'
+                                  ? 'Upload failed'
+                                  : document.status === 'removed'
+                                    ? 'Removed'
+                                    : 'Ready to upload'}
+                        </p>
+                        {document.status === 'uploading' && (
+                          <progress
+                            className="mt-2 h-2 w-full accent-blue-600"
+                            max="100"
+                            value={document.progress}
+                            aria-label={`Uploading ${document.fileName}`}
+                          />
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {uploadDecisionRequired && (
+              <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4">
+                <p className="text-sm font-semibold text-amber-800 dark:text-amber-200">
+                  Choose how to continue
+                </p>
+                <p className="mt-1 text-xs leading-5 text-amber-800 dark:text-amber-200">
+                  Payment will not start until you retry the failed uploads or explicitly continue without those optional documents.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {supportingDocuments.some((document) =>
+                    document.status !== 'uploaded' &&
+                    document.status !== 'removed' &&
+                    document.file &&
+                    !excludedDocumentIds.current.has(document.id)
+                  ) && (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleSubmit()}
+                      className="rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50"
+                    >
+                      Retry failed uploads
+                    </button>
+                  )}
+                  {supportingDocuments.some((document) =>
+                    document.status === 'missing_file'
+                  ) && (
+                    <Link
+                      to="/store/cart"
+                      className="rounded-lg border border-[var(--border)] px-3 py-2 text-xs font-semibold"
+                    >
+                      Return to Cart to re-select files
+                    </Link>
+                  )}
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={continueWithoutFailedDocuments}
+                    className="rounded-lg border border-amber-700/40 px-3 py-2 text-xs font-semibold text-amber-800 dark:text-amber-200 disabled:opacity-50"
+                  >
+                    Continue without failed documents
+                  </button>
+                </div>
+              </div>
+            )}
             <button
               type="submit"
               disabled={!canSubmit}

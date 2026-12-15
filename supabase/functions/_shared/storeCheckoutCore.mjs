@@ -12,6 +12,11 @@ export class StoreCheckoutError extends Error {
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const phonePattern = /^\+[1-9]\d{7,14}$/
+const customerRequirementsProductIds = new Set([
+  'career-fresher-resume',
+  'career-linkedin-profile-services',
+  'career-resume-review-update-services'
+])
 
 function isRecord(value) {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value))
@@ -40,7 +45,15 @@ export function validateStoreCustomer(body, policyVersions = {}) {
   }
   onlyKeys(
     body,
-    ['customer', 'deliveryMethod', 'additionalRequirements', 'consent', 'items'],
+    [
+      'customer',
+      'deliveryMethod',
+      'additionalRequirements',
+      'serviceRequirements',
+      'deferPayment',
+      'consent',
+      'items'
+    ],
     'Checkout details are invalid.'
   )
 
@@ -91,6 +104,39 @@ export function validateStoreCustomer(body, policyVersions = {}) {
   if (typeof additionalRequirements !== 'string' || additionalRequirements.length > 5000) {
     throw new StoreCheckoutError('invalid_requirements', 'Requirements must be 5000 characters or fewer.')
   }
+  if (
+    body.deferPayment !== undefined &&
+    typeof body.deferPayment !== 'boolean'
+  ) {
+    throw new StoreCheckoutError('invalid_request', 'Checkout details are invalid.')
+  }
+  const rawServiceRequirements = body.serviceRequirements === undefined
+    ? []
+    : body.serviceRequirements
+  if (!Array.isArray(rawServiceRequirements) || rawServiceRequirements.length > 3) {
+    throw new StoreCheckoutError('invalid_requirements', 'Service requirements are invalid.')
+  }
+  const seenRequirementProducts = new Set()
+  const serviceRequirements = rawServiceRequirements.map((entry) => {
+    if (!isRecord(entry)) {
+      throw new StoreCheckoutError('invalid_requirements', 'Service requirements are invalid.')
+    }
+    onlyKeys(entry, ['productId', 'requirements'], 'Service requirements are invalid.')
+    if (
+      typeof entry.productId !== 'string' ||
+      !customerRequirementsProductIds.has(entry.productId) ||
+      seenRequirementProducts.has(entry.productId) ||
+      typeof entry.requirements !== 'string' ||
+      entry.requirements.length > 5000
+    ) {
+      throw new StoreCheckoutError('invalid_requirements', 'Service requirements are invalid.')
+    }
+    seenRequirementProducts.add(entry.productId)
+    return {
+      productId: entry.productId,
+      requirements: entry.requirements.trim()
+    }
+  })
 
   const consent = body.consent
   if (!isRecord(consent)) {
@@ -121,6 +167,8 @@ export function validateStoreCustomer(body, policyVersions = {}) {
     },
     deliveryMethod,
     additionalRequirements: additionalRequirements.trim(),
+    serviceRequirements,
+    deferPayment: body.deferPayment === true,
     consentSnapshot: {
       termsAccepted: true,
       privacyAccepted: true,
@@ -144,6 +192,10 @@ export function validateStoreOrderPayload(body, { products, policyVersions } = {
       throw new StoreCheckoutError(error.code, error.message, 400)
     }
     throw error
+  }
+  const orderedProductIds = new Set(pricing.items.map((item) => item.productId))
+  if (normalized.serviceRequirements.some((entry) => !orderedProductIds.has(entry.productId))) {
+    throw new StoreCheckoutError('invalid_requirements', 'Requirements must match a selected service.')
   }
   return { ...normalized, pricing }
 }

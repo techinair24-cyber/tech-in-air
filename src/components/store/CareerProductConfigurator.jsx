@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Heart, MessageCircle, ShoppingCart } from 'lucide-react'
 
 import { useStore } from '../../context/StoreContext'
+import StoreCustomerInputs from './StoreCustomerInputs'
 import {
   getPublishedPackages,
   isPackagePurchasable,
@@ -24,7 +25,11 @@ import {
   RESUME_TYPES
 } from '../../data/resumeConfiguration'
 import { formatStorePaise } from '../../lib/storePricing'
-import { createStoreCartEntry, getStoreEntryKey } from '../../lib/storeCartEntries'
+import {
+  createStoreCartEntry,
+  getStoreEntryKey,
+  normalizeStoreCustomerRequirements
+} from '../../lib/storeCartEntries'
 
 function readEditConfiguration(params) {
   const raw = params.get('serviceConfig')
@@ -36,18 +41,6 @@ function readEditConfiguration(params) {
       : {}
   } catch {
     return {}
-  }
-}
-
-function readOriginalCartEntry(params, productSlug) {
-  if (params.get('edit') !== '1') return null
-  const raw = params.get('cartEntry')
-  if (!raw) return null
-  try {
-    const entry = JSON.parse(raw)
-    return entry?.productSlug === productSlug ? entry : null
-  } catch {
-    return null
   }
 }
 
@@ -67,16 +60,56 @@ function inputClass() {
 export default function CareerProductConfigurator({ product }) {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const { addToCart, updateCartEntry, toggleWishlist, isInCart, isInWishlist } = useStore()
-  const initialConfig = useMemo(
-    () => readEditConfiguration(searchParams),
-    [searchParams]
+  const {
+    addToCart,
+    updateCartEntry,
+    toggleWishlist,
+    isInCart,
+    isInWishlist,
+    cart,
+    getCartDocumentFileRecord
+  } = useStore()
+  const cartItemId = searchParams.get('edit') === '1'
+    ? searchParams.get('cartItemId')
+    : null
+  const originalEntry = cart.find((entry) =>
+    entry.cartItemId === cartItemId && entry.productSlug === product.slug
+  ) || null
+  const [customerRequirements, setCustomerRequirements] = useState(() =>
+    normalizeStoreCustomerRequirements(originalEntry?.customerRequirements)
   )
+  const [customerDocuments, setCustomerDocuments] = useState(() =>
+    originalEntry?.customerDocuments || []
+  )
+  const [documentFiles, setDocumentFiles] = useState(() => new Map(
+    (originalEntry?.customerDocuments || [])
+      .map((document) => [
+        document.clientUploadId,
+        getCartDocumentFileRecord(document.clientUploadId)
+      ])
+      .filter(([, record]) => record)
+  ))
+  const initialConfig = useMemo(() => originalEntry
+    ? {
+        ...originalEntry.configuration,
+        countryCode: originalEntry.countryCode,
+        packageId: originalEntry.packageId,
+        resumeTypeId: originalEntry.resumeTypeId,
+        sectorId: originalEntry.sectorId,
+        industryId: originalEntry.industryId,
+        jobRoleId: originalEntry.jobRoleId,
+        experienceLevelId: originalEntry.experienceLevelId,
+        targetRole: originalEntry.configuration?.targetRole ||
+          originalEntry.otherJobRole ||
+          ''
+      }
+    : readEditConfiguration(searchParams),
+  [searchParams, originalEntry])
   const [countryCode, setCountryCode] = useState(
     () => searchParams.get('country') || initialConfig.countryCode || null
   )
   const [packageId, setPackageId] = useState(
-    () => searchParams.get('package') || null
+    () => searchParams.get('package') || initialConfig.packageId || null
   )
   const [resumeTypeId, setResumeTypeId] = useState(
     () => searchParams.get('resumeTypeId') || initialConfig.resumeTypeId || null
@@ -180,6 +213,9 @@ export default function CareerProductConfigurator({ product }) {
     countryCode,
     configuration
   )
+  const otherCustomerDocuments = cart
+    .filter((entry) => entry.cartItemId !== originalEntry?.cartItemId)
+    .flatMap((entry) => entry.customerDocuments || [])
 
   function choosePackage(option) {
     setPackageId(option.id)
@@ -191,15 +227,40 @@ export default function CareerProductConfigurator({ product }) {
   }
 
   function saveConfiguration() {
-    const originalEntry = readOriginalCartEntry(searchParams, product.slug)
+    const customerData = {
+      customerRequirements,
+      customerDocuments,
+      filesById: documentFiles
+    }
     const result = originalEntry
-      ? updateCartEntry(originalEntry, product, packageId, countryCode, configuration)
-      : addToCart(product, packageId, countryCode, configuration)
+      ? updateCartEntry(originalEntry, product, packageId, countryCode, configuration, customerData)
+      : addToCart(product, packageId, countryCode, configuration, customerData)
     setFeedback(result)
     return result
   }
 
+  function handleAddToCart() {
+    const result = saveConfiguration()
+    if (result.success && originalEntry) navigate('/store/cart')
+  }
+
   function handleBuyNow() {
+    if (inCart && !originalEntry) {
+      const checkoutEntry = createStoreCartEntry(
+        product,
+        packageId,
+        countryCode,
+        configuration,
+        pricing?.id
+      )
+      navigate('/store/checkout', {
+        state: {
+          checkoutScope: 'single',
+          checkoutEntryKey: getStoreEntryKey(checkoutEntry)
+        }
+      })
+      return
+    }
     const result = saveConfiguration()
     if (result.success) {
       const checkoutEntry = createStoreCartEntry(
@@ -566,6 +627,21 @@ export default function CareerProductConfigurator({ product }) {
           </div>
         </section>
 
+        <StoreCustomerInputs
+          productId={product.id}
+          serviceName={product.name}
+          customerRequirements={customerRequirements}
+          customerDocuments={customerDocuments}
+          filesById={documentFiles}
+          otherDocumentCount={otherCustomerDocuments.length}
+          duplicateDocuments={otherCustomerDocuments}
+          onRequirementsChange={setCustomerRequirements}
+          onDocumentsChange={(documents, files) => {
+            setCustomerDocuments(documents)
+            setDocumentFiles(files)
+          }}
+        />
+
         <section className="rounded-2xl border border-blue-500/20 bg-blue-500/[0.04] p-5">
           <h2 className="text-base font-bold">Configuration price</h2>
           {pricing ? (
@@ -599,11 +675,15 @@ export default function CareerProductConfigurator({ product }) {
             <button
               type="button"
               disabled={!canPurchase}
-              onClick={inCart ? () => navigate('/store/cart') : saveConfiguration}
+              onClick={inCart && !originalEntry ? () => navigate('/store/cart') : handleAddToCart}
               className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white disabled:opacity-50"
             >
               <ShoppingCart size={17} />
-              {inCart ? 'View Cart' : 'Add to Cart'}
+              {inCart && !originalEntry
+                ? 'View Cart'
+                : originalEntry
+                  ? 'Save changes'
+                  : 'Add to Cart'}
             </button>
             <button
               type="button"

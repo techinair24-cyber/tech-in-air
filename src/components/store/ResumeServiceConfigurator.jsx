@@ -35,6 +35,7 @@ import {
   CAREER_EXPERIENCE_BANDS,
   getCareerConfigurationPricing
 } from '../../data/careerServices'
+import StoreCustomerInputs from './StoreCustomerInputs'
 
 const sectorIcons = {
   'it-technology': Laptop,
@@ -98,6 +99,14 @@ export default function ResumeServiceConfigurator({
   canPurchase,
   inCart,
   inWishlist,
+  editingCartItem,
+  customerRequirements,
+  customerDocuments,
+  documentFiles,
+  otherDocumentCount,
+  duplicateDocuments,
+  onCustomerRequirementsChange,
+  onCustomerDocumentsChange,
   onViewCart,
   onAddToCart,
   onBuyNow,
@@ -816,6 +825,18 @@ export default function ResumeServiceConfigurator({
             </div>
           </SelectionSection>
 
+          <StoreCustomerInputs
+            productId={product.id}
+            serviceName={product.name}
+            customerRequirements={customerRequirements}
+            customerDocuments={customerDocuments}
+            filesById={documentFiles}
+            otherDocumentCount={otherDocumentCount}
+            duplicateDocuments={duplicateDocuments}
+            onRequirementsChange={onCustomerRequirementsChange}
+            onDocumentsChange={onCustomerDocumentsChange}
+          />
+
           <section className="rounded-3xl border border-blue-500/20 bg-blue-500/[0.04] p-4 sm:p-5">
             <div className="flex items-center justify-between gap-4">
               <div>
@@ -853,11 +874,17 @@ export default function ResumeServiceConfigurator({
               <button
                 type="button"
                 disabled={!canPurchase}
-                onClick={inCart ? onViewCart : onAddToCart}
+                onClick={inCart && !editingCartItem ? onViewCart : onAddToCart}
                 className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 disabled:cursor-not-allowed disabled:opacity-45"
               >
-                {inCart ? <CheckCircle2 size={17} /> : <ShoppingCart size={17} />}
-                {inCart ? 'View Cart' : 'Add to Cart'}
+                {inCart && !editingCartItem
+                  ? <CheckCircle2 size={17} />
+                  : <ShoppingCart size={17} />}
+                {inCart && !editingCartItem
+                  ? 'View Cart'
+                  : editingCartItem
+                    ? 'Save changes'
+                    : 'Add to Cart'}
               </button>
               <button
                 type="button"
