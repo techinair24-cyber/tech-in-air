@@ -84,7 +84,7 @@ export default function StoreProductCard({
       <Link
         to={productUrl}
         aria-label={`View ${product.name}`}
-        className="relative block aspect-video overflow-hidden bg-[var(--surface)]"
+        className="relative block aspect-[4/3] overflow-hidden bg-[var(--surface)]"
       >
         {image && failedImage !== image ? (
           <img

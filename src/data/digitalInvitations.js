@@ -220,14 +220,19 @@ export const digitalInvitationProducts = productRows.map(
       usageLicense: 'Personal event use; no physical card is printed or shipped.',
       createdAt: '2026-12-16T00:00:00.000Z'
     }
-    product.thumbnail = createInvitationPreviewDataUrl(product, 'classic')
+    product.thumbnail = format === 'animated'
+      ? '/invitation-covers/digital-animated-video-invitation.webp'
+      : `/invitation-covers/${slug}.webp`
     const sampleVariants = format === 'animated'
       ? INVITATION_VIDEO_SAMPLE_VARIANTS
       : INVITATION_SAMPLE_VARIANTS
     product.images = sampleVariants.map((sample) => ({
       id: sample.id,
       label: sample.label,
-      src: createInvitationPreviewDataUrl(product, sample.posterVariant || sample.id),
+      styleId: sample.styleId,
+      src: format === 'animated'
+        ? sample.posterSrc
+        : `/invitation-designs/${slug}/${sample.id}.webp`,
       ...(sample.videoSrc ? { videoSrc: sample.videoSrc } : {})
     }))
     return product

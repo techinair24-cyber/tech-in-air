@@ -193,6 +193,13 @@ export default function DigitalInvitationProductDetails({ product }) {
       .filter(([, record]) => record)
   ))
   const [selectedSample, setSelectedSample] = useState(null)
+  const [visibleDesignCount, setVisibleDesignCount] = useState(8)
+  const [designStyleFilter, setDesignStyleFilter] = useState('all')
+  const [previewZoom, setPreviewZoom] = useState(1)
+  const [selectedDesign, setSelectedDesign] = useState(() => {
+    const savedDesignId = originalConfiguration.selectedDesignId
+    return product.images.find((image) => image.id === savedDesignId) || product.images[0] || null
+  })
   const [photoError, setPhotoError] = useState('')
   const [isCheckingPhotos, setIsCheckingPhotos] = useState(false)
   const [feedback, setFeedback] = useState(null)
@@ -210,6 +217,10 @@ export default function DigitalInvitationProductDetails({ product }) {
   const configuration = {
     ...fields,
     designId: selectedStyle,
+    selectedDesignId: selectedDesign?.id || '',
+    selectedDesignName: selectedDesign?.label || '',
+    selectedDesignPreview: selectedDesign?.src || '',
+    selectedDesignVideo: selectedDesign?.videoSrc || '',
     languages: [...new Set(languages)],
     photoUploadIds: customerDocuments.map((document) => document.clientUploadId)
   }
@@ -238,7 +249,7 @@ export default function DigitalInvitationProductDetails({ product }) {
   const relatedProducts = getStoreProducts({
     category: 'invitations'
   }).filter((item) => item.slug !== product.slug).slice(0, 3)
-  const activePreview = selectedSample || product.images[0]
+  const activePreview = selectedDesign || selectedSample || product.images[0]
   const approximatePreview = useMemo(() => createInvitationPreviewDataUrl(
     product,
     activePreview?.id || 'classic',
@@ -259,10 +270,18 @@ export default function DigitalInvitationProductDetails({ product }) {
     if (!selectedSample) return
     function closeOnEscape(event) {
       if (event.key === 'Escape') setSelectedSample(null)
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        const index = product.images.findIndex((image) => image.id === selectedSample.id)
+        if (index >= 0) {
+          const delta = event.key === 'ArrowLeft' ? -1 : 1
+          const nextIndex = (index + delta + product.images.length) % product.images.length
+          setSelectedSample(product.images[nextIndex])
+        }
+      }
     }
     document.addEventListener('keydown', closeOnEscape)
     return () => document.removeEventListener('keydown', closeOnEscape)
-  }, [selectedSample])
+  }, [selectedSample, product.images])
 
   function updateField(key, value) {
     setFields((previous) => ({ ...previous, [key]: value }))
@@ -450,15 +469,24 @@ export default function DigitalInvitationProductDetails({ product }) {
 
           <section id="designs" className="mt-7 scroll-mt-24">
             <div className="mb-3 flex items-center justify-between gap-3">
-              <h2 className="text-lg font-semibold">Sample designs</h2>
+              <h2 className="text-lg font-semibold">Premium design gallery</h2>
               <span className="text-xs text-[var(--muted)]">
-                Preview only · {product.invitationFormat === 'animated' ? '3 playable video samples' : '3 original occasion-specific layouts'}
+                Preview only · {product.invitationFormat === 'animated' ? '10 playable videos' : '10 original layouts'}
               </span>
             </div>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="mb-4 flex flex-wrap gap-2">
+              <button type="button" onClick={() => setDesignStyleFilter('all')} aria-pressed={designStyleFilter === 'all'} className={`rounded-full border px-3 py-2 text-xs font-semibold ${designStyleFilter === 'all' ? 'border-blue-500 bg-blue-500/10 text-blue-500' : 'border-[var(--border)]'}`}>All styles</button>
               {product.images.map((image) => (
+                <button key={`filter-${image.id}`} type="button" onClick={() => setDesignStyleFilter(image.styleId || image.id)} aria-pressed={designStyleFilter === (image.styleId || image.id)} className={`rounded-full border px-3 py-2 text-xs font-semibold ${designStyleFilter === (image.styleId || image.id) ? 'border-blue-500 bg-blue-500/10 text-blue-500' : 'border-[var(--border)]'}`}>{image.label}</button>
+              ))}
+            </div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              {product.images
+                .filter((image) => designStyleFilter === 'all' || (image.styleId || image.id) === designStyleFilter)
+                .slice(0, visibleDesignCount)
+                .map((image) => (
                 image.videoSrc ? (
-                  <article key={image.id} className={`overflow-hidden rounded-xl border ${activePreview?.id === image.id ? 'border-blue-500 ring-2 ring-blue-500/20' : 'border-[var(--border)]'}`}>
+                  <article key={image.id} className={`overflow-hidden rounded-xl border ${selectedDesign?.id === image.id ? 'border-blue-500 ring-2 ring-blue-500/20' : 'border-[var(--border)]'}`}>
                     <video
                       src={image.videoSrc}
                       poster={image.src}
@@ -468,19 +496,32 @@ export default function DigitalInvitationProductDetails({ product }) {
                       preload="none"
                       aria-label={`${product.name}: ${image.label} fictional video sample preview`}
                       className="aspect-[3/4] w-full bg-slate-950 object-cover"
+                      onClick={() => setSelectedDesign(image)}
                     />
-                    <button type="button" onClick={() => setSelectedSample(image)} className="block min-h-10 w-full p-2 text-left text-[10px] font-medium">
-                      {image.label} · fictional preview
+                    <button type="button" onClick={() => setSelectedDesign(image)} className="block min-h-10 w-full p-2 text-left text-xs font-semibold">
+                      {selectedDesign?.id === image.id ? 'Selected · ' : ''}{image.label}
                     </button>
                   </article>
                 ) : (
-                  <button key={image.id} type="button" onClick={() => setSelectedSample(image)} className={`group overflow-hidden rounded-xl border text-left ${activePreview?.id === image.id ? 'border-blue-500 ring-2 ring-blue-500/20' : 'border-[var(--border)]'}`}>
-                    <img src={image.src} alt={`${product.name}: ${image.label} fictional sample preview`} loading="lazy" decoding="async" className="aspect-[3/4] w-full object-cover transition group-hover:scale-[1.02]" />
-                    <span className="block p-2 text-[10px] font-medium">{image.label} · fictional preview</span>
-                  </button>
+                  <div key={image.id} className={`group overflow-hidden rounded-xl border ${selectedDesign?.id === image.id ? 'border-blue-500 ring-2 ring-blue-500/20' : 'border-[var(--border)]'}`}>
+                    <button type="button" onClick={() => setSelectedSample(image)} className="block w-full text-left" aria-label={`Open ${image.label} full-screen preview`}>
+                      <img src={image.src} alt={`${product.name}: ${image.label} fictional sample preview`} loading="lazy" decoding="async" className="aspect-[3/4] w-full object-cover transition group-hover:scale-[1.02]" />
+                    </button>
+                    <button type="button" onClick={() => {
+                      setSelectedDesign(image)
+                      setSelectedStyle(image.styleId || image.id)
+                    }} className="block min-h-10 w-full p-2 text-left text-xs font-semibold">
+                      {selectedDesign?.id === image.id ? 'Selected · ' : ''}{image.label}
+                    </button>
+                  </div>
                 )
               ))}
             </div>
+            {product.images.filter((image) => designStyleFilter === 'all' || (image.styleId || image.id) === designStyleFilter).length > visibleDesignCount && (
+              <button type="button" onClick={() => setVisibleDesignCount((count) => count + 8)} className="mt-4 min-h-11 rounded-xl border border-[var(--border)] px-5 py-3 text-sm font-semibold hover:border-blue-500/50">
+                Load more designs
+              </button>
+            )}
           </section>
 
           <section className="mt-7 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 sm:p-5">
@@ -677,12 +718,36 @@ export default function DigitalInvitationProductDetails({ product }) {
         <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/85 p-4" role="dialog" aria-modal="true" aria-label={`${selectedSample.label} full-screen sample preview`} onMouseDown={(event) => {
           if (event.target === event.currentTarget) setSelectedSample(null)
         }}>
-          <button type="button" onClick={() => setSelectedSample(null)} className="absolute right-4 top-4 rounded-full bg-white px-4 py-2 text-sm font-semibold text-slate-900">
+          <button type="button" onClick={() => setSelectedSample(null)} className="absolute right-4 top-4 z-10 rounded-full bg-white px-4 py-2 text-sm font-semibold text-slate-900">
             Close
           </button>
-          <div className="max-h-[90vh] max-w-[min(90vw,720px)]">
-            <img src={selectedSample.src} alt={`${product.name} ${selectedSample.label} preview`} className="max-h-[84vh] w-auto rounded-xl object-contain" />
+          <button type="button" aria-label="Previous design" onClick={() => {
+            const index = product.images.findIndex((image) => image.id === selectedSample.id)
+            setSelectedSample(product.images[(index - 1 + product.images.length) % product.images.length])
+            setPreviewZoom(1)
+          }} className="absolute left-4 top-1/2 z-10 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white text-slate-900">‹</button>
+          <button type="button" aria-label="Next design" onClick={() => {
+            const index = product.images.findIndex((image) => image.id === selectedSample.id)
+            setSelectedSample(product.images[(index + 1) % product.images.length])
+            setPreviewZoom(1)
+          }} className="absolute right-4 top-1/2 z-10 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white text-slate-900">›</button>
+          <div className="max-h-[90vh] max-w-[min(90vw,720px)] overflow-auto">
+            <button type="button" onClick={() => setPreviewZoom((zoom) => zoom >= 2 ? 1 : zoom + 0.25)} className="mb-2 ml-auto block rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-white" aria-label="Zoom preview">
+              Zoom {Math.round(previewZoom * 100)}%
+            </button>
+            {selectedSample.videoSrc ? (
+              <video src={selectedSample.videoSrc} poster={selectedSample.src} controls autoPlay playsInline muted className="mx-auto max-h-[78vh] w-full rounded-xl bg-slate-950 object-contain" />
+            ) : (
+              <img src={selectedSample.src} alt={`${product.name} ${selectedSample.label} preview`} style={{ width: `${previewZoom * 100}%`, maxWidth: 'none' }} className="mx-auto max-h-[78vh] rounded-xl object-contain" />
+            )}
             <p className="mt-2 flex items-center justify-center gap-2 text-center text-sm text-white"><Maximize2 size={15} />Sample preview · {selectedSample.label}</p>
+            <button type="button" onClick={() => {
+              setSelectedDesign(selectedSample)
+              setSelectedStyle(selectedSample.styleId || selectedSample.id)
+              setSelectedSample(null)
+            }} className="mx-auto mt-3 block rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white">
+              Select Design &amp; Customize
+            </button>
           </div>
         </div>
       )}

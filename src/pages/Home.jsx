@@ -16,7 +16,9 @@ import Hero from '../components/Hero'
 import CTA from '../components/CTA'
 import ApprovedReviews from '../components/ApprovedReviews'
 import PublishedPageSections from '../components/PublishedPageSections'
+import StoreProductCard from '../components/StoreProductCard'
 import projects from '../data/projects'
+import { storeProducts, getStoreCategory, PRODUCT_STATUS } from '../data/storeProducts'
 import { businessServices } from '../data/businessSolutions'
 import { getPageText, getPublishedSection, getSafeInternalPath, getSectionItems } from '../lib/pageContent.mjs'
 import { getPublicMediaUrl, usePublishedPage, usePublishedProjects, usePublishedServices } from '../lib/publicContent'
@@ -186,6 +188,18 @@ export default function Home() {
   const technologyItems = getSectionItems(technologySection, content?.technologyList)
   const technologies = technologyItems.length ? technologyItems : defaultTechnologies
   const heading = (section, fallback) => getPageText(section?.heading, getPageText(section?.title, fallback))
+  const activeStoreCategoryIds = [...new Set(
+    storeProducts
+      .filter((product) => product.status === PRODUCT_STATUS.ACTIVE)
+      .map((product) => product.categoryId)
+  )]
+  const featuredStoreProducts = activeStoreCategoryIds.map((categoryId) => {
+    const categoryProducts = storeProducts.filter((product) =>
+      product.status === PRODUCT_STATUS.ACTIVE &&
+      product.categoryId === categoryId
+    )
+    return categoryProducts.find((product) => product.featured) || categoryProducts[0] || null
+  }).filter(Boolean)
   const customSections = content?.sections
   const rootCta = content?.cta && typeof content.cta === 'object' ? content.cta : {}
   const contactCta = {
@@ -332,6 +346,34 @@ export default function Home() {
                 </motion.article>
               )
             })}
+          </div>
+        </div>
+      </motion.section>
+
+      <motion.section id="featured-store-products" className="home-section home-section--surface" {...motionProps}>
+        <div className="container">
+          <SectionHeading
+            eyebrow="Explore our products"
+            title="Featured digital products."
+            description="One featured product from each active store category."
+          />
+          <div className="grid grid-cols-1 gap-5 min-[420px]:grid-cols-2 lg:grid-cols-4">
+            {featuredStoreProducts.map((product) => (
+              <div key={product.id || product.slug} className="min-w-0">
+                <StoreProductCard product={product} />
+                <Link
+                  to={`/store?category=${encodeURIComponent(product.categoryId)}`}
+                  className="mt-3 flex min-h-11 items-center justify-center rounded-xl border border-[var(--border)] px-4 py-3 text-sm font-semibold transition hover:border-blue-500/50 hover:bg-blue-500/5"
+                >
+                  Explore {getStoreCategory(product.categoryId)?.name || 'Category'}
+                </Link>
+              </div>
+            ))}
+          </div>
+          <div className="mt-7 text-center">
+            <Link to="/store" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold text-white hover:bg-blue-700">
+              View All Store Products
+            </Link>
           </div>
         </div>
       </motion.section>

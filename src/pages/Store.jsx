@@ -1,6 +1,6 @@
 
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import StoreProductGrid from '../components/store/StoreProductGrid'
 import {
   ArrowUpRight,
@@ -82,7 +82,11 @@ function CategoryCard({ category, onSelect }) {
 }
 
 export default function Store() {
-  const [selectedCategory, setSelectedCategory] = useState('all')
+  const [searchParams] = useSearchParams()
+  const initialCategory = searchParams.get('category')
+  const [selectedCategory, setSelectedCategory] = useState(
+    initialCategory && initialCategory !== 'all' ? initialCategory : 'all'
+  )
 
   function selectCategory(id) {
     setSelectedCategory(id)

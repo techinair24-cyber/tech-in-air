@@ -30,7 +30,7 @@ function ProductSkeleton() {
   return (
     <div className="animate-pulse overflow-hidden rounded-2xl border border-[var(--border)]">
 
-      <div className="aspect-video bg-blue-500/10" />
+      <div className="aspect-[4/3] bg-blue-500/10" />
 
       <div className="space-y-4 p-4">
 
@@ -69,7 +69,7 @@ export default function StoreProductGrid({
   const [invitationLanguage, setInvitationLanguage] = useState('all')
   const [minimumPrice, setMinimumPrice] = useState('')
   const [maximumPrice, setMaximumPrice] = useState('')
-  const [visibleCount, setVisibleCount] = useState(12)
+  const [visibleCount, setVisibleCount] = useState(8)
 
   const [localCategory, setLocalCategory] =
     useState(category)
@@ -95,7 +95,7 @@ export default function StoreProductGrid({
   }, [activeCategory])
 
   useEffect(() => {
-    setVisibleCount(12)
+    setVisibleCount(8)
   }, [
     activeCategory,
     search,
@@ -200,6 +200,21 @@ export default function StoreProductGrid({
       .filter(Boolean)
       .map((item) => ({ id: item.id, name: item.name }))
   ]
+  const featuredProducts = availableCategoryIds.map((categoryId) => {
+    const categoryProducts = activeProducts.filter((product) => product.categoryId === categoryId)
+    return categoryProducts.find((product) => product.featured) || categoryProducts[0] || null
+  }).filter(Boolean)
+  const isInitialAllView = activeCategory === 'all' &&
+    search.trim() === '' &&
+    type === 'all' &&
+    sort === 'featured' &&
+    subcategory === 'all' &&
+    !countryCode &&
+    invitationFormat === 'all' &&
+    invitationStyle === 'all' &&
+    invitationLanguage === 'all' &&
+    minimumPrice === '' &&
+    maximumPrice === ''
   const availableInvitationStyles = INVITATION_STYLES.filter((style) =>
     activeProducts.some((product) =>
       product.categoryId === 'invitations' &&
@@ -208,6 +223,7 @@ export default function StoreProductGrid({
     )
   )
   const visibleProducts = filteredProducts.slice(0, visibleCount)
+  const displayedProducts = isInitialAllView ? featuredProducts : visibleProducts
   const customFilterCount = Number(invitationFormat !== 'all') +
     Number(invitationStyle !== 'all') +
     Number(invitationLanguage !== 'all') +
@@ -406,7 +422,7 @@ export default function StoreProductGrid({
         subcategory={subcategory}
         countryCode={countryCode}
         customFilterCount={customFilterCount}
-        resultCount={filteredProducts.length}
+        resultCount={isInitialAllView ? featuredProducts.length : filteredProducts.length}
         onSearchChange={setSearch}
         onCategoryChange={changeCategory}
         onTypeChange={setType}
@@ -547,13 +563,23 @@ export default function StoreProductGrid({
           /* Responsive product grid */
           <div className={gridClass}>
 
-            {visibleProducts.map((product) => (
-              <StoreProductCard
-                key={product.id || product.slug}
-                product={product}
-                countryCode={countryCode}
-                preselectRole={product.categoryId === 'career' ? preselectRole : null}
-              />
+            {displayedProducts.map((product) => (
+              <div key={product.id || product.slug} className="min-w-0">
+                <StoreProductCard
+                  product={product}
+                  countryCode={countryCode}
+                  preselectRole={product.categoryId === 'career' ? preselectRole : null}
+                />
+                {isInitialAllView && (
+                  <button
+                    type="button"
+                    onClick={() => changeCategory(product.categoryId)}
+                    className="mt-3 min-h-11 w-full rounded-xl border border-[var(--border)] px-4 py-3 text-sm font-semibold transition hover:border-blue-500/50 hover:bg-blue-500/5"
+                  >
+                    Explore {getStoreCategory(product.categoryId)?.name || 'Category'}
+                  </button>
+                )}
+              </div>
             ))}
 
           </div>
@@ -562,14 +588,14 @@ export default function StoreProductGrid({
 
       </div>
 
-      {!loading && !error && filteredProducts.length > visibleProducts.length && (
+      {!loading && !error && !isInitialAllView && filteredProducts.length > visibleProducts.length && (
         <div className="mt-8 text-center">
           <p className="mb-3 text-sm text-[var(--muted)]">
             Showing {visibleProducts.length} of {filteredProducts.length} products
           </p>
           <button
             type="button"
-            onClick={() => setVisibleCount((count) => count + 12)}
+            onClick={() => setVisibleCount((count) => count + 8)}
             className="min-h-11 rounded-xl border border-[var(--border)] px-5 py-3 text-sm font-semibold text-[var(--foreground)] transition hover:border-blue-500/50 hover:bg-blue-500/5"
           >
             Load more products

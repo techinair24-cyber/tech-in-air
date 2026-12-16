@@ -143,13 +143,27 @@ export function createInvitationPreviewDataUrl(product, variant = 'classic', con
 }
 
 export const INVITATION_SAMPLE_VARIANTS = [
-  { id: 'classic', label: 'Traditional keepsake' },
-  { id: 'modern', label: 'Modern minimalist' },
-  { id: 'editorial', label: 'Floral editorial' }
+  { id: 'christian-traditional', label: 'Christian Traditional', styleId: 'christian-traditional' },
+  { id: 'hindu-traditional', label: 'Hindu Traditional', styleId: 'hindu-traditional' },
+  { id: 'royal-luxury', label: 'Royal Luxury', styleId: 'royal-luxury' },
+  { id: 'modern-minimalist', label: 'Modern Minimalist', styleId: 'minimalist' },
+  { id: 'floral-editorial', label: 'Floral Editorial', styleId: 'floral' },
+  { id: 'pastel-soft', label: 'Pastel Soft', styleId: 'pastel' },
+  { id: 'black-gold', label: 'Black & Gold', styleId: 'black-and-gold' },
+  { id: 'watercolor', label: 'Watercolor', styleId: 'watercolor' },
+  { id: 'nature-inspired', label: 'Nature Inspired', styleId: 'nature-inspired' },
+  { id: 'cinematic', label: 'Cinematic', styleId: 'cinematic' }
 ]
 
 export const INVITATION_VIDEO_SAMPLE_VARIANTS = [
-  { id: 'video-traditional', label: 'Traditional celebration', videoSrc: '/invitation-samples/animated-traditional.mp4', posterVariant: 'classic' },
-  { id: 'video-floral', label: 'Floral keepsake', videoSrc: '/invitation-samples/animated-floral.mp4', posterVariant: 'editorial' },
-  { id: 'video-modern', label: 'Modern motion', videoSrc: '/invitation-samples/animated-modern.mp4', posterVariant: 'modern' }
+  { id: 'video-christian-traditional', label: 'Christian Traditional', videoSrc: '/invitation-videos/animated-christian-traditional.mp4', posterSrc: '/invitation-videos/poster-christian-traditional.webp', styleId: 'christian-traditional' },
+  { id: 'video-hindu-traditional', label: 'Hindu Traditional', videoSrc: '/invitation-videos/animated-hindu-traditional.mp4', posterSrc: '/invitation-videos/poster-hindu-traditional.webp', styleId: 'hindu-traditional' },
+  { id: 'video-royal-luxury', label: 'Royal Luxury', videoSrc: '/invitation-videos/animated-royal-luxury.mp4', posterSrc: '/invitation-videos/poster-royal-luxury.webp', styleId: 'royal-luxury' },
+  { id: 'video-modern-minimalist', label: 'Modern Minimalist', videoSrc: '/invitation-videos/animated-modern-minimalist.mp4', posterSrc: '/invitation-videos/poster-modern-minimalist.webp', styleId: 'minimalist' },
+  { id: 'video-floral-editorial', label: 'Floral Editorial', videoSrc: '/invitation-videos/animated-floral-editorial.mp4', posterSrc: '/invitation-videos/poster-floral-editorial.webp', styleId: 'floral' },
+  { id: 'video-pastel-soft', label: 'Pastel Soft', videoSrc: '/invitation-videos/animated-pastel-soft.mp4', posterSrc: '/invitation-videos/poster-pastel-soft.webp', styleId: 'pastel' },
+  { id: 'video-black-gold', label: 'Black & Gold', videoSrc: '/invitation-videos/animated-black-gold.mp4', posterSrc: '/invitation-videos/poster-black-gold.webp', styleId: 'black-and-gold' },
+  { id: 'video-watercolor', label: 'Watercolor', videoSrc: '/invitation-videos/animated-watercolor.mp4', posterSrc: '/invitation-videos/poster-watercolor.webp', styleId: 'watercolor' },
+  { id: 'video-nature-inspired', label: 'Nature Inspired', videoSrc: '/invitation-videos/animated-nature-inspired.mp4', posterSrc: '/invitation-videos/poster-nature-inspired.webp', styleId: 'nature-inspired' },
+  { id: 'video-cinematic', label: 'Cinematic', videoSrc: '/invitation-videos/animated-cinematic.mp4', posterSrc: '/invitation-videos/poster-cinematic.webp', styleId: 'cinematic' }
 ]
