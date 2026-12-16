@@ -57,7 +57,11 @@ export function normalizeStoreCustomerDocuments(value) {
       fileName: document.fileName,
       fileSizeBytes: document.fileSizeBytes,
       contentType: document.contentType,
-      contentSha256: document.contentSha256 || ''
+      contentSha256: document.contentSha256 || '',
+      role: typeof document.role === 'string' &&
+        ['customer-photo', 'reference-image'].includes(document.role)
+        ? document.role
+        : null
     }))
 }
 

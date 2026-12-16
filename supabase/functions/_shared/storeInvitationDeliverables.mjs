@@ -92,9 +92,8 @@ export async function storeInvitationDeliverablesHandler({
 
   const { data: items, error: itemsError } = await service
     .from('store_order_items')
-    .select('id, product_id, product_name, configuration')
+    .select('id, product_id, product_name, configuration, category_id')
     .eq('order_id', order.id)
-    .eq('category_id', 'invitations')
   if (itemsError || !Array.isArray(items)) {
     throw new StoreCheckoutError(
       'invitation_delivery_unavailable',
@@ -102,7 +101,10 @@ export async function storeInvitationDeliverablesHandler({
       503
     )
   }
-  if (items.length === 0) return { files: [] }
+  const digitalItems = items.filter((item) =>
+    ['invitations', 'gaming'].includes(item.category_id)
+  )
+  if (digitalItems.length === 0) return { files: [] }
 
   const { data: deliverables, error: deliverablesError } = await service
     .from('store_invitation_deliverables')
@@ -118,13 +120,13 @@ export async function storeInvitationDeliverablesHandler({
     )
   }
 
-  const itemsById = new Map(items.map((item) => [item.id, item]))
+  const itemsById = new Map(digitalItems.map((item) => [item.id, item]))
   const files = []
   for (const deliverable of deliverables) {
     const item = itemsById.get(deliverable.order_item_id)
     if (!item || item.product_id !== deliverable.product_id
       || typeof deliverable.file_name !== 'string'
-      || !['image/jpeg', 'image/png', 'application/pdf', 'video/mp4'].includes(deliverable.content_type)
+      || !['image/jpeg', 'image/png', 'image/webp', 'application/pdf', 'video/mp4'].includes(deliverable.content_type)
       || !Number.isSafeInteger(Number(deliverable.file_size_bytes))
       || typeof deliverable.object_path !== 'string') {
       throw new StoreCheckoutError(

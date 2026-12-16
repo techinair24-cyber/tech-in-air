@@ -240,6 +240,9 @@ export default function StoreOrderConfirmation() {
   const hasInvitationItems = order?.items?.some(
     (item) => item.categoryId === 'invitations'
   )
+  const hasDigitalItems = order?.items?.some(
+    (item) => item.categoryId === 'invitations' || item.categoryId === 'gaming'
+  )
   const isOrderCancelled = order?.orderStatus === 'cancelled'
   const isReconciliationRequired = order?.paymentReconciliationRequired === true
   const trackingResponseReady = typeof order?.paymentReconciliationRequired === 'boolean' &&
@@ -675,7 +678,7 @@ export default function StoreOrderConfirmation() {
                   files={invitationFiles}
                   loading={invitationFilesLoading}
                   error={invitationFilesError}
-                  hasInvitationItems={hasInvitationItems}
+                  hasInvitationItems={hasDigitalItems}
                 />
               </section>
 

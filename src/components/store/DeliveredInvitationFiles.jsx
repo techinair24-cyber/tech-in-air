@@ -13,7 +13,7 @@ export default function DeliveredInvitationFiles({
   hasInvitationItems = false
 }) {
   if (loading) {
-    return <p className="mt-4 text-sm text-[var(--muted)]" role="status">Loading your secure invitation files…</p>
+    return <p className="mt-4 text-sm text-[var(--muted)]" role="status">Loading your secure digital artwork…</p>
   }
   if (error) {
     return <p className="mt-4 rounded-xl border border-red-500/25 bg-red-500/[0.06] p-3 text-sm text-red-700 dark:text-red-300" role="alert">{error}</p>
@@ -22,14 +22,14 @@ export default function DeliveredInvitationFiles({
   if (files.length === 0) {
     return (
       <p className="mt-4 rounded-xl border border-amber-500/25 bg-amber-500/[0.06] p-3 text-sm text-[var(--muted)]" role="status">
-        No verified final invitation file is available for this order yet. Contact support for assistance.
+        No verified final digital artwork is available for this order yet. Contact support for assistance.
       </p>
     )
   }
 
   return (
-    <section className="mt-5 space-y-4" aria-label="Delivered invitation files">
-      <h2 className="font-bold">Your delivered invitations</h2>
+    <section className="mt-5 space-y-4" aria-label="Delivered digital artwork">
+      <h2 className="font-bold">Your delivered digital artwork</h2>
       {files.map((file, index) => (
         <article key={`${file.productId}-${file.fileName}-${index}`} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">

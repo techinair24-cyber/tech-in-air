@@ -162,7 +162,9 @@ export default function CustomerOrders() {
               files={invitationFiles}
               loading={invitationFilesLoading}
               error={invitationFilesError}
-              hasInvitationItems={detail.items?.some((item) => item.categoryId === 'invitations')}
+              hasInvitationItems={detail.items?.some((item) =>
+                item.categoryId === 'invitations' || item.categoryId === 'gaming'
+              )}
             />
             {Array.isArray(detail.statusEvents) && detail.statusEvents.length > 0 && <section className="mt-6"><h2 className="font-bold">Order updates</h2><ol className="mt-3 space-y-2">{detail.statusEvents.map((event, index) => <li key={`${event.status}-${event.createdAt}-${index}`} className="flex flex-col gap-1 rounded-xl border border-[var(--border)] p-3 text-sm sm:flex-row sm:items-center sm:justify-between"><span className="font-medium capitalize">{statusLabel(event.status)}</span><time className="text-xs text-[var(--muted)]">{formatDate(event.createdAt)}</time></li>)}</ol></section>}
             {['paid','partially_refunded','refunded'].includes(detail.paymentStatus) && <Link className="primary-button mt-6 inline-flex" to={`/account/receipt/${encodeURIComponent(orderNumber)}`}>View payment receipt</Link>}
