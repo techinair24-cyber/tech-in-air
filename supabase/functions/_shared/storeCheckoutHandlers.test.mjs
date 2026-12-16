@@ -5,6 +5,7 @@ import {
   createOrderHandler,
   orderStatusHandler,
   paymentWebhookHandler,
+  verifyInvitationPhotoUploads,
   verifyPaymentHandler
 } from './storeCheckoutHandlers.mjs'
 
@@ -94,6 +95,67 @@ function mockService(handlers = {}) {
 function internalOrder(created = true) {
   return { created, orderId: '123e4567-e89b-12d3-a456-426614174000', orderNumber, totalPaise: 9900 }
 }
+
+test('requires uploaded photos matching each invitation product before payment confirmation', async () => {
+  const expectedPhoto = {
+    clientUploadId: '123e4567-e89b-42d3-a456-426614174002',
+    productId: 'invitation-wedding-invitation'
+  }
+  const pricing = {
+    items: [{
+      categoryId: 'invitations',
+      productId: expectedPhoto.productId,
+      configuration: { photoUploadIds: [expectedPhoto.clientUploadId] }
+    }]
+  }
+  const makeService = (documents) => ({
+    from(table) {
+      const filters = {}
+      const query = {
+        select() { return this },
+        eq(field, value) { filters[field] = value; return this },
+        in(field, values) { filters[field] = values; return this },
+        async maybeSingle() {
+          assert.equal(table, 'store_orders')
+          assert.equal(filters.order_number, orderNumber)
+          assert.equal(filters.customer_access_token_hash, 'c'.repeat(64))
+          return { data: { id: '123e4567-e89b-42d3-a456-426614174003' }, error: null }
+        },
+        then(resolve, reject) {
+          assert.equal(table, 'store_customer_documents')
+          assert.equal(filters.order_id, '123e4567-e89b-42d3-a456-426614174003')
+          assert.deepEqual(filters.client_upload_id, [expectedPhoto.clientUploadId])
+          return Promise.resolve({ data: documents, error: null }).then(resolve, reject)
+        }
+      }
+      return query
+    }
+  })
+
+  await assert.rejects(
+    verifyInvitationPhotoUploads(
+      makeService([{
+        client_upload_id: expectedPhoto.clientUploadId,
+        product_id: expectedPhoto.productId,
+        upload_status: 'reserved'
+      }]),
+      orderNumber,
+      'c'.repeat(64),
+      pricing
+    ),
+    (error) => error.code === 'invitation_photos_not_uploaded'
+  )
+  await verifyInvitationPhotoUploads(
+    makeService([{
+      client_upload_id: expectedPhoto.clientUploadId,
+      product_id: expectedPhoto.productId,
+      upload_status: 'uploaded'
+    }]),
+    orderNumber,
+    'c'.repeat(64),
+    pricing
+  )
+})
 
 function paymentAttempt(state = 'creating', razorpayOrderId = null) {
   return {

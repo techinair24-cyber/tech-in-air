@@ -20,6 +20,11 @@ import {
   PRODUCT_STATUS
 } from '../../data/storeProducts'
 import { RESUME_JOB_ROLES } from '../../data/resumeConfiguration'
+import {
+  INVITATION_DIGITAL_NOTICE,
+  INVITATION_LANGUAGES,
+  INVITATION_STYLES
+} from '../../data/digitalInvitations'
 
 function ProductSkeleton() {
   return (
@@ -59,6 +64,12 @@ export default function StoreProductGrid({
   const [sort, setSort] = useState('featured')
   const [subcategory, setSubcategory] = useState('all')
   const [countryCode, setCountryCode] = useState(null)
+  const [invitationFormat, setInvitationFormat] = useState('all')
+  const [invitationStyle, setInvitationStyle] = useState('all')
+  const [invitationLanguage, setInvitationLanguage] = useState('all')
+  const [minimumPrice, setMinimumPrice] = useState('')
+  const [maximumPrice, setMaximumPrice] = useState('')
+  const [visibleCount, setVisibleCount] = useState(12)
 
   const [localCategory, setLocalCategory] =
     useState(category)
@@ -76,7 +87,28 @@ export default function StoreProductGrid({
   useEffect(() => {
     setSubcategory('all')
     setCountryCode(null)
+    setInvitationFormat('all')
+    setInvitationStyle('all')
+    setInvitationLanguage('all')
+    setMinimumPrice('')
+    setMaximumPrice('')
   }, [activeCategory])
+
+  useEffect(() => {
+    setVisibleCount(12)
+  }, [
+    activeCategory,
+    search,
+    type,
+    sort,
+    subcategory,
+    countryCode,
+    invitationFormat,
+    invitationStyle,
+    invitationLanguage,
+    minimumPrice,
+    maximumPrice
+  ])
 
   const activeProducts = useMemo(() => {
     return products.filter(
@@ -84,9 +116,13 @@ export default function StoreProductGrid({
         product.status === PRODUCT_STATUS.ACTIVE
     )
   }, [products])
+  const categoryProducts = useMemo(() => activeCategory === 'all'
+    ? activeProducts
+    : activeProducts.filter((product) => product.categoryId === activeCategory),
+  [activeProducts, activeCategory])
 
   const filteredProducts = useMemo(() => {
-    return getStoreProducts({
+    const matchedProducts = getStoreProducts({
       products: activeProducts,
       category: activeCategory,
       search,
@@ -95,6 +131,17 @@ export default function StoreProductGrid({
       subcategory,
       countryCode
     })
+    return matchedProducts.filter((product) => {
+      if (activeCategory !== 'invitations') return true
+      const price = Number(product.basePrice)
+      return (
+        (invitationFormat === 'all' || product.invitationFormat === invitationFormat) &&
+        (invitationStyle === 'all' || product.styleIds?.includes(invitationStyle)) &&
+        (invitationLanguage === 'all' || product.supportedLanguages?.includes(invitationLanguage)) &&
+        (minimumPrice === '' || price >= Number(minimumPrice)) &&
+        (maximumPrice === '' || price <= Number(maximumPrice))
+      )
+    })
   }, [
     activeProducts,
     activeCategory,
@@ -102,7 +149,12 @@ export default function StoreProductGrid({
     type,
     sort,
     subcategory,
-    countryCode
+    countryCode,
+    invitationFormat,
+    invitationStyle,
+    invitationLanguage,
+    minimumPrice,
+    maximumPrice
   ])
 
   const hasFilters =
@@ -111,7 +163,12 @@ export default function StoreProductGrid({
     type !== 'all' ||
     sort !== 'featured' ||
     subcategory !== 'all' ||
-    Boolean(countryCode)
+    Boolean(countryCode) ||
+    invitationFormat !== 'all' ||
+    invitationStyle !== 'all' ||
+    invitationLanguage !== 'all' ||
+    minimumPrice !== '' ||
+    maximumPrice !== ''
 
   function resetFilters() {
     setSearch('')
@@ -120,6 +177,11 @@ export default function StoreProductGrid({
     setSort('featured')
     setSubcategory('all')
     setCountryCode(null)
+    setInvitationFormat('all')
+    setInvitationStyle('all')
+    setInvitationLanguage('all')
+    setMinimumPrice('')
+    setMaximumPrice('')
   }
 
   const gridClass =
@@ -128,6 +190,29 @@ export default function StoreProductGrid({
     RESUME_JOB_ROLES.find(
       (role) => role.name.toLowerCase() === search.trim().toLowerCase()
     )?.name || null
+  const availableCategoryIds = [...new Set(
+    activeProducts.map((product) => product.categoryId)
+  )]
+  const categoryTabs = [
+    { id: 'all', name: 'All Products' },
+    ...availableCategoryIds
+      .map((id) => getStoreCategory(id))
+      .filter(Boolean)
+      .map((item) => ({ id: item.id, name: item.name }))
+  ]
+  const availableInvitationStyles = INVITATION_STYLES.filter((style) =>
+    activeProducts.some((product) =>
+      product.categoryId === 'invitations' &&
+      product.styleIds?.includes(style.id) &&
+      (subcategory === 'all' || product.subcategoryId === subcategory)
+    )
+  )
+  const visibleProducts = filteredProducts.slice(0, visibleCount)
+  const customFilterCount = Number(invitationFormat !== 'all') +
+    Number(invitationStyle !== 'all') +
+    Number(invitationLanguage !== 'all') +
+    Number(minimumPrice !== '') +
+    Number(maximumPrice !== '')
 
   return (
     <section
@@ -170,9 +255,35 @@ export default function StoreProductGrid({
           </button>
         )}
 
+        <div className="mt-6 flex flex-wrap gap-2" role="group" aria-label="Product category tabs">
+          {categoryTabs.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              aria-pressed={activeCategory === tab.id}
+              onClick={() => changeCategory(tab.id)}
+              className={`min-h-10 rounded-full border px-4 py-2 text-sm font-medium transition ${
+                activeCategory === tab.id
+                  ? 'border-blue-600 bg-blue-600 text-white'
+                  : 'border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:border-blue-500/50'
+              }`}
+            >
+              {tab.name}
+            </button>
+          ))}
+        </div>
+
+        {activeCategory === 'invitations' && (
+          <div className="mt-5 rounded-xl border border-amber-500/30 bg-amber-500/[0.06] p-4 text-sm leading-6 text-[var(--foreground)]">
+            <strong>Digital Product Only.</strong>{' '}
+            {INVITATION_DIGITAL_NOTICE.replace(/^Digital Product Only\.\s*/, '')}
+            {' '}Samples are previews; the finished invitation is personalized and delivered electronically.
+          </div>
+        )}
+
       </div>
 
-      {categoryDetails?.subcategories?.length > 0 && (
+      {activeCategory === 'career' && categoryDetails?.subcategories?.length > 0 && (
         <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <label className="flex w-full max-w-sm flex-col gap-2 text-sm font-medium sm:w-auto">
             <span>Resume service</span>
@@ -233,6 +344,59 @@ export default function StoreProductGrid({
         </div>
       )}
 
+      {activeCategory === 'invitations' && (
+        <fieldset className="mb-6 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 sm:p-5">
+          <legend className="px-2 text-sm font-semibold">Invitation filters</legend>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <label className="text-xs font-medium">
+              Occasion
+              <select value={subcategory} onChange={(event) => setSubcategory(event.target.value)} className="mt-1.5 h-11 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm">
+                <option value="all">All occasions</option>
+                {categoryDetails?.subcategories?.map((option) => (
+                  <option key={option.id} value={option.id}>{option.name}</option>
+                ))}
+              </select>
+            </label>
+            <label className="text-xs font-medium">
+              Format
+              <select value={invitationFormat} onChange={(event) => setInvitationFormat(event.target.value)} className="mt-1.5 h-11 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm">
+                <option value="all">Static or animated</option>
+                <option value="static">Static invitation</option>
+                <option value="animated">Animated video invitation</option>
+              </select>
+            </label>
+            <label className="text-xs font-medium">
+              Design style
+              <select value={invitationStyle} onChange={(event) => setInvitationStyle(event.target.value)} className="mt-1.5 h-11 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm">
+                <option value="all">All available styles</option>
+                {availableInvitationStyles.map((style) => (
+                  <option key={style.id} value={style.id}>{style.name}</option>
+                ))}
+              </select>
+            </label>
+            <label className="text-xs font-medium">
+              Supported language
+              <select value={invitationLanguage} onChange={(event) => setInvitationLanguage(event.target.value)} className="mt-1.5 h-11 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm">
+                <option value="all">All languages</option>
+                {INVITATION_LANGUAGES.map((language) => (
+                  <option key={language.id} value={language.id}>{language.name}</option>
+                ))}
+              </select>
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="text-xs font-medium">
+                Min ₹
+                <input type="number" min="0" max="10000" value={minimumPrice} onChange={(event) => setMinimumPrice(event.target.value)} className="mt-1.5 h-11 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
+              </label>
+              <label className="text-xs font-medium">
+                Max ₹
+                <input type="number" min="0" max="10000" value={maximumPrice} onChange={(event) => setMaximumPrice(event.target.value)} className="mt-1.5 h-11 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
+              </label>
+            </div>
+          </div>
+        </fieldset>
+      )}
+
       {/* Search, sort and filter controls */}
       <StoreFilters
         search={search}
@@ -241,6 +405,7 @@ export default function StoreProductGrid({
         sort={sort}
         subcategory={subcategory}
         countryCode={countryCode}
+        customFilterCount={customFilterCount}
         resultCount={filteredProducts.length}
         onSearchChange={setSearch}
         onCategoryChange={changeCategory}
@@ -297,6 +462,21 @@ export default function StoreProductGrid({
               </button>
             )}
 
+          </div>
+
+        ) : activeCategory !== 'all' && categoryProducts.length === 0 ? (
+
+          <div className="rounded-3xl border border-[var(--border)] bg-blue-500/[0.03] px-6 py-16 text-center">
+            <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-3xl bg-blue-500/10 text-blue-500">
+              <PackageOpen size={38} strokeWidth={1.5} />
+            </div>
+            <h3 className="mt-6 text-2xl font-bold">Coming Soon</h3>
+            <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-[var(--muted)]">
+              {categoryDetails?.name || 'This collection'} is being prepared. Explore currently available products in the meantime.
+            </p>
+            <button type="button" onClick={resetFilters} className="mt-6 rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold text-white hover:bg-blue-700">
+              Explore available products
+            </button>
           </div>
 
         ) : activeProducts.length === 0 ? (
@@ -367,12 +547,12 @@ export default function StoreProductGrid({
           /* Responsive product grid */
           <div className={gridClass}>
 
-            {filteredProducts.map((product) => (
+            {visibleProducts.map((product) => (
               <StoreProductCard
                 key={product.id || product.slug}
                 product={product}
                 countryCode={countryCode}
-                preselectRole={preselectRole}
+                preselectRole={product.categoryId === 'career' ? preselectRole : null}
               />
             ))}
 
@@ -381,6 +561,21 @@ export default function StoreProductGrid({
         )}
 
       </div>
+
+      {!loading && !error && filteredProducts.length > visibleProducts.length && (
+        <div className="mt-8 text-center">
+          <p className="mb-3 text-sm text-[var(--muted)]">
+            Showing {visibleProducts.length} of {filteredProducts.length} products
+          </p>
+          <button
+            type="button"
+            onClick={() => setVisibleCount((count) => count + 12)}
+            className="min-h-11 rounded-xl border border-[var(--border)] px-5 py-3 text-sm font-semibold text-[var(--foreground)] transition hover:border-blue-500/50 hover:bg-blue-500/5"
+          >
+            Load more products
+          </button>
+        </div>
+      )}
 
     </section>
   )

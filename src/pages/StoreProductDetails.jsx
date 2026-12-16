@@ -21,6 +21,7 @@ import ResumeServiceConfigurator from '../components/store/ResumeServiceConfigur
 import GenericMarketplaceConfigurator from '../components/store/GenericMarketplaceConfigurator'
 import CareerProductConfigurator from '../components/store/CareerProductConfigurator'
 import StoreCustomerInputs from '../components/store/StoreCustomerInputs'
+import DigitalInvitationProductDetails from '../components/store/DigitalInvitationProductDetails'
 import ApprovedReviews from '../components/ApprovedReviews'
 
 import {
@@ -1375,6 +1376,10 @@ export default function StoreProductDetails() {
 
       </section>
     )
+  }
+
+  if (product.categoryId === 'invitations') {
+    return <DigitalInvitationProductDetails product={product} />
   }
 
   return (

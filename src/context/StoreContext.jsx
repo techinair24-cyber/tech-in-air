@@ -28,6 +28,7 @@ import {
   RESUME_TYPES
 } from '../data/resumeConfiguration'
 import { getCareerConfigurationPricing } from '../data/careerServices'
+import { getInvitationPriceBreakdown } from '../data/digitalInvitations'
 
 const StoreContext = createContext(null)
 
@@ -373,6 +374,12 @@ export function StoreProvider({ children }) {
         message: 'Complete the required career service selections to add this priced configuration.'
       }
     }
+    if (product.categoryId === 'invitations' && product.priceApproval !== 'approved') {
+      return {
+        success: false,
+        message: 'This invitation price is awaiting approval and is not available for checkout.'
+      }
+    }
 
     const selectedEntry = {
       cartItemId: createCartItemId(),
@@ -532,6 +539,12 @@ export function StoreProvider({ children }) {
       return {
         success: false,
         message: 'Complete the required career service selections to add this priced configuration.'
+      }
+    }
+    if (product.categoryId === 'invitations' && product.priceApproval !== 'approved') {
+      return {
+        success: false,
+        message: 'This invitation price is awaiting approval and is not available for checkout.'
       }
     }
 
@@ -881,13 +894,19 @@ export function StoreProvider({ children }) {
           packageId: selectedPackage.id
         })
       : null
+    const invitationPricing = product.categoryId === 'invitations' && selectedPackage
+      ? getInvitationPriceBreakdown(product, entry.configuration)
+      : null
 
     if (
       requireAvailablePackage &&
       (
         !selectedPackage ||
         !isPackagePurchasable(selectedPackage) ||
-        (product.categoryId === 'career' && !careerPricing)
+        (product.categoryId === 'career' && !careerPricing) ||
+        (product.categoryId === 'invitations' &&
+          (product.priceApproval !== 'approved' ||
+            !Number.isSafeInteger(invitationPricing?.totalPaise)))
       )
     ) {
       return null
@@ -908,8 +927,15 @@ export function StoreProvider({ children }) {
             price: careerPricing?.price ?? null,
             salePrice: null
           }
-        : selectedPackage,
+        : product.categoryId === 'invitations' && selectedPackage && invitationPricing
+          ? {
+              ...selectedPackage,
+              price: String(invitationPricing.totalPaise / 100),
+              salePrice: null
+            }
+          : selectedPackage,
       careerPricing,
+      invitationPricing,
       selectedCountry:
         RESUME_MARKETS.find((market) => market.id === countryCode) ||
         null

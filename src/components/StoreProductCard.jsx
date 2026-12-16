@@ -123,6 +123,12 @@ export default function StoreProductCard({
         )}
 
         {/* Featured product */}
+        {product.categoryId === 'invitations' && product.priceApproval === 'proposed' && (
+          <span className="absolute bottom-3 right-3 rounded-full border border-amber-200/30 bg-slate-950/80 px-2.5 py-1.5 text-[10px] font-semibold text-amber-100 shadow-sm backdrop-blur-md">
+            Proposed price
+          </span>
+        )}
+
         {product.featured && (
           <span className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-slate-950/80 px-2.5 py-1.5 text-[10px] font-semibold text-white shadow-sm backdrop-blur-md">
             <Sparkles size={13} />
@@ -202,7 +208,9 @@ export default function StoreProductCard({
               <span className="text-[1.35rem] font-bold leading-none tracking-tight text-[var(--foreground)]">
                 {currentPrice === null
                   ? 'Contact for pricing'
-                  : product.categoryId === 'career'
+                  : product.categoryId === 'invitations' && product.priceApproval === 'proposed'
+                    ? `Proposed ${formatStorePaise(currentPrice)}`
+                    : product.categoryId === 'career'
                     ? `From ${formatStorePaise(currentPrice)}`
                     : `${packageMarket ? `${packageMarket} · ` : ''}From ${formatStorePaise(currentPrice)}`}
               </span>
@@ -221,19 +229,33 @@ export default function StoreProductCard({
             )}
 
             {/* Product details button */}
-            <Link
-              to={productUrl}
-              className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary-button-bg)] px-4 py-3 text-sm font-semibold text-white transition-colors duration-200 hover:bg-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
-            >
-              {product.categoryId === 'career'
-                ? 'Configure Resume Service'
-                : 'View Details'}
-
-              <ArrowUpRight
-                size={17}
-                strokeWidth={1.8}
-              />
-            </Link>
+            {product.categoryId === 'invitations' ? (
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                <Link
+                  to={`${productUrl}#designs`}
+                  className="flex min-h-11 items-center justify-center gap-1 rounded-xl border border-[var(--border)] px-2 py-2 text-center text-xs font-semibold text-[var(--foreground)] transition hover:border-blue-500/50"
+                >
+                  View Designs
+                </Link>
+                <Link
+                  to={`${productUrl}#customize`}
+                  className="flex min-h-11 items-center justify-center gap-1 rounded-xl bg-[var(--primary-button-bg)] px-2 py-2 text-center text-xs font-semibold text-white transition hover:bg-blue-700"
+                >
+                  Customize Now
+                  <ArrowUpRight size={15} strokeWidth={1.8} />
+                </Link>
+              </div>
+            ) : (
+              <Link
+                to={productUrl}
+                className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary-button-bg)] px-4 py-3 text-sm font-semibold text-white transition-colors duration-200 hover:bg-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
+              >
+                {product.categoryId === 'career'
+                  ? 'Configure Resume Service'
+                  : 'View Details'}
+                <ArrowUpRight size={17} strokeWidth={1.8} />
+              </Link>
+            )}
 
           </div>
         </div>

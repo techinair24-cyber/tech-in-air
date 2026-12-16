@@ -69,6 +69,9 @@ function CategoryCard({ category, onSelect }) {
               : 'Coming soon'
             : `${marketName ? `${marketName} · ` : ''}From ${formatStorePaise(startingPrice)}`}
         </p>
+        <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-white/85">
+          {availability === 'coming-soon' ? 'Coming Soon' : 'Explore Collection'}
+        </p>
       </div>
 
       <span className="store-category-link" aria-hidden="true">
@@ -124,10 +127,10 @@ export default function Store() {
 
               <div className="mt-8 flex flex-wrap gap-3">
                 <a
-                  href="#store-categories"
+                href="#store-catalogue"
                   onClick={(event) => {
                     event.preventDefault()
-                    document.getElementById('store-categories')?.scrollIntoView({
+                  document.getElementById('store-catalogue')?.scrollIntoView({
                       behavior: 'smooth',
                       block: 'start'
                     })
@@ -201,6 +204,14 @@ export default function Store() {
         </div>
       </section>
 
+      {/* Product catalogue */}
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <StoreProductGrid
+          category={selectedCategory}
+          onCategoryChange={setSelectedCategory}
+        />
+      </div>
+
       {/* Category catalogue */}
       <section
         id="store-categories"
@@ -231,14 +242,6 @@ export default function Store() {
           ))}
         </div>
       </section>
-
-      {/* Product catalogue */}
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <StoreProductGrid
-          category={selectedCategory}
-          onCategoryChange={setSelectedCategory}
-        />
-      </div>
 
       {/* Store benefits */}
       <section className="mx-auto max-w-7xl px-4 pt-16 sm:px-6 lg:px-8">

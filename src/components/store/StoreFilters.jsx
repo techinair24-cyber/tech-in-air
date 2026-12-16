@@ -21,6 +21,7 @@ export default function StoreFilters({
   sort = 'featured',
   subcategory = 'all',
   countryCode = null,
+  customFilterCount = 0,
   resultCount = 0,
   onSearchChange,
   onCategoryChange,
@@ -43,7 +44,8 @@ export default function StoreFilters({
     Number(category !== 'all') +
     Number(type !== 'all') +
     Number(subcategory !== 'all') +
-    Number(Boolean(countryCode))
+    Number(Boolean(countryCode)) +
+    customFilterCount
 
   const hasActiveFilters =
     activeFilterCount > 0 ||

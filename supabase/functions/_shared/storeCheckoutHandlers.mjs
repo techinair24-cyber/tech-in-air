@@ -133,6 +133,60 @@ function razorpayCredentials(env) {
   }
 }
 
+export async function verifyInvitationPhotoUploads(service, orderNumber, accessTokenHash, pricing) {
+  const expectedPhotos = pricing.items.flatMap((item) =>
+    item.categoryId === 'invitations'
+      ? (item.configuration?.photoUploadIds || []).map((clientUploadId) => ({
+          clientUploadId,
+          productId: item.productId
+        }))
+      : []
+  )
+  if (expectedPhotos.length === 0) return
+
+  const { data: order, error: orderError } = await service
+    .from('store_orders')
+    .select('id')
+    .eq('order_number', orderNumber)
+    .eq('customer_access_token_hash', accessTokenHash)
+    .maybeSingle()
+  if (orderError || !order?.id) {
+    throw new StoreCheckoutError(
+      'photo_upload_unavailable',
+      'Selected invitation photos could not be verified. Please retry.',
+      503
+    )
+  }
+
+  const { data: documents, error: documentsError } = await service
+    .from('store_customer_documents')
+    .select('client_upload_id, product_id, upload_status')
+    .eq('order_id', order.id)
+    .in('client_upload_id', expectedPhotos.map((photo) => photo.clientUploadId))
+  if (documentsError || !Array.isArray(documents)) {
+    throw new StoreCheckoutError(
+      'photo_upload_unavailable',
+      'Selected invitation photos could not be verified. Please retry.',
+      503
+    )
+  }
+
+  const uploaded = new Set(
+    documents
+      .filter((document) => document.upload_status === 'uploaded')
+      .map((document) => `${document.product_id}:${document.client_upload_id}`)
+  )
+  if (expectedPhotos.some((photo) =>
+    !uploaded.has(`${photo.productId}:${photo.clientUploadId}`)
+  )) {
+    throw new StoreCheckoutError(
+      'invitation_photos_not_uploaded',
+      'Upload all selected invitation photos before confirming your order.',
+      409
+    )
+  }
+}
+
 function requirePaymentReadiness(env) {
   if (!getStorePaymentReadiness(env).enabled) {
     throw new StoreCheckoutError('payments_disabled', 'Online payments are not enabled for this Store yet.', 503)
@@ -352,6 +406,13 @@ export async function createOrderHandler({
       paymentDeferred: true
     }
   }
+
+  await verifyInvitationPhotoUploads(
+    service,
+    orderData.orderNumber,
+    accessTokenHash,
+    pricing
+  )
 
   if (order.couponCode) {
     const finalization = await rpc(service, 'finalize_store_coupon_order', {

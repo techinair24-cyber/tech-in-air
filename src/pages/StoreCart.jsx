@@ -36,6 +36,7 @@ import {
 } from '../data/resumeConfiguration'
 import { getStoreEntryKey } from '../lib/storeCartEntries'
 import StoreCustomerInputs from '../components/store/StoreCustomerInputs'
+import { INVITATION_DIGITAL_NOTICE, INVITATION_LANGUAGES } from '../data/digitalInvitations'
 
 function CartItem({ product }) {
   const {
@@ -240,6 +241,24 @@ function CartItem({ product }) {
                 ))}
               </dl>
             )}
+            {product.categoryId === 'invitations' && (
+              <dl className="mt-2 grid gap-1 text-xs text-[var(--muted)]">
+                <div>Design: {product.cartEntry.configuration?.designId || 'To be confirmed'}</div>
+                <div>
+                  Languages: {(product.cartEntry.configuration?.languages || [])
+                    .map((id) => INVITATION_LANGUAGES.find((item) => item.id === id)?.name || id)
+                    .join(', ') || 'Not selected'}
+                </div>
+                <div>Customer photos: {product.invitationPricing?.photoCount || 0}</div>
+                <div>Event: {product.cartEntry.configuration?.eventTitle || 'Details saved'}</div>
+                <div>Date: {product.cartEntry.configuration?.eventDate || 'Not specified'}</div>
+                {(product.customerDocuments || []).length > 0 && (
+                  <div className="break-all">
+                    Private photo files: {product.customerDocuments.map((document) => document.fileName).join(', ')}
+                  </div>
+                )}
+              </dl>
+            )}
           </div>
 
         </div>
@@ -400,6 +419,13 @@ export default function StoreCart() {
             Review your selected products and service packages.
           </p>
         </div>
+
+        {products.some((product) => product.categoryId === 'invitations') && (
+          <div className="mb-6 rounded-xl border border-amber-500/30 bg-amber-500/[0.06] p-4 text-sm leading-6">
+            <strong>Digital Product Only.</strong>{' '}
+            {INVITATION_DIGITAL_NOTICE.replace(/^Digital Product Only\.\s*/, '')}
+          </div>
+        )}
 
         <Link
           to="/store"

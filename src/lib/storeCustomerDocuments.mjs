@@ -7,7 +7,8 @@ const mimeTypesByExtension = {
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   jpg: 'image/jpeg',
   jpeg: 'image/jpeg',
-  png: 'image/png'
+  png: 'image/png',
+  webp: 'image/webp'
 }
 
 export function getStoreCustomerDocumentMimeType(fileName) {
@@ -22,7 +23,7 @@ export function getStoreCustomerDocumentError(file, selectedCount) {
     return 'Choose a supported file.'
   }
   if (!getStoreCustomerDocumentMimeType(file.name)) {
-    return 'Use a PDF, DOC, DOCX, JPG, JPEG, or PNG file.'
+    return 'Use a PDF, DOC, DOCX, JPG, JPEG, PNG, or WebP file.'
   }
   if (!Number.isSafeInteger(file.size) || file.size < 1) {
     return 'The selected file is empty or invalid.'

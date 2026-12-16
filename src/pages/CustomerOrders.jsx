@@ -1,6 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { rpcCustomer } from '../lib/customerApi'
+import DeliveredInvitationFiles from '../components/store/DeliveredInvitationFiles.jsx'
+import { loadStoreInvitationDeliverables } from '../lib/storeInvitationDeliverables.mjs'
+import {
+  INVITATION_DIGITAL_NOTICE,
+  INVITATION_LANGUAGES,
+  INVITATION_STYLES
+} from '../data/digitalInvitations'
 import { formatStorePaise } from '../lib/storePricing'
 
 function formatDate(value) {
@@ -24,6 +31,9 @@ export default function CustomerOrders() {
   const [error, setError] = useState('')
   const [listLoading, setListLoading] = useState(true)
   const [detailLoading, setDetailLoading] = useState(false)
+  const [invitationFiles, setInvitationFiles] = useState([])
+  const [invitationFilesLoading, setInvitationFilesLoading] = useState(false)
+  const [invitationFilesError, setInvitationFilesError] = useState('')
 
   useEffect(() => {
     let active = true
@@ -53,10 +63,28 @@ export default function CustomerOrders() {
     setError('')
     setDetail(null)
     setDetailLoading(true)
+    setInvitationFiles([])
+    setInvitationFilesError('')
     rpcCustomer('get_customer_order_detail', { p_order_number: orderNumber }).then(({ data, error: rpcError }) => {
       if (!active) return
-      if (rpcError || !data) setError('Order details could not be loaded.')
-      else setDetail(data)
+      if (rpcError || !data) {
+        setError('Order details could not be loaded.')
+        return
+      }
+      setDetail(data)
+      if (['delivered', 'completed'].includes(data.orderStatus)
+        && data.items?.some((item) => item.categoryId === 'invitations')) {
+        setInvitationFilesLoading(true)
+        loadStoreInvitationDeliverables(orderNumber).then((files) => {
+          if (active) setInvitationFiles(files)
+        }).catch((fileError) => {
+          if (active) setInvitationFilesError(fileError instanceof Error
+            ? fileError.message
+            : 'Delivered invitation files could not be loaded securely.')
+        }).finally(() => {
+          if (active) setInvitationFilesLoading(false)
+        })
+      }
     }).catch(() => {
       if (active) setError('Order details could not be loaded.')
     }).finally(() => {
@@ -85,15 +113,35 @@ export default function CustomerOrders() {
               {detail.completedAt && <div><dt className="text-[var(--muted)]">Completed</dt><dd className="mt-1 font-semibold">{formatDate(detail.completedAt)}</dd></div>}
             </dl>
             <h2 className="mt-6 font-bold">Services and items</h2>
+            {detail.items?.some((item) => item.categoryId === 'invitations') && (
+              <p className="mt-3 rounded-xl border border-blue-500/25 bg-blue-500/[0.06] p-4 text-xs leading-5 text-[var(--muted)]">
+                {INVITATION_DIGITAL_NOTICE}
+              </p>
+            )}
             {Array.isArray(detail.items) && detail.items.length > 0
               ? <ul className="mt-3 space-y-2">{detail.items.map((item, index) => {
                 const canReview = ['delivered', 'completed'].includes(detail.orderStatus)
                   && ['paid', 'free'].includes(detail.paymentStatus)
                   && item.productId
+                const isInvitation = item.categoryId === 'invitations'
                 return (
-                  <li key={item.productId || `${item.productName}-${index}`} className="flex min-w-0 flex-col gap-3 rounded-xl bg-[var(--surface)] p-3 text-sm sm:flex-row sm:items-center sm:justify-between">
-                    <span className="break-words font-medium">{item.productName || 'Order item'} <span className="text-[var(--muted)]">×{item.quantity}</span></span>
-                    <div className="flex flex-wrap items-center gap-3">
+                  <li key={item.productId || `${item.productName}-${index}`} className="flex min-w-0 flex-col gap-3 rounded-xl bg-[var(--surface)] p-3 text-sm sm:flex-row sm:items-start sm:justify-between">
+                    <div className="min-w-0">
+                      <p className="break-words font-medium">{item.productName || 'Order item'} <span className="text-[var(--muted)]">×{item.quantity}</span></p>
+                      {isInvitation && (
+                        <ul className="mt-2 space-y-1 text-xs text-[var(--muted)]">
+                          <li>Design: {INVITATION_STYLES.find((style) => style.id === item.configuration?.designId)?.name || 'To be confirmed'}</li>
+                          <li>Event: {item.configuration?.eventTitle || '—'} · {item.configuration?.eventDate || 'Date to be confirmed'}</li>
+                          <li>
+                            Languages: {(item.configuration?.languages || [])
+                              .map((id) => INVITATION_LANGUAGES.find((language) => language.id === id)?.name || id)
+                              .join(', ') || 'English'}
+                          </li>
+                          <li>Customer photos: {item.configuration?.photoUploadIds?.length || 0}</li>
+                        </ul>
+                      )}
+                    </div>
+                    <div className="flex shrink-0 flex-wrap items-center gap-3">
                       {Number.isSafeInteger(item.totalPricePaise) && <span className="shrink-0">{formatStorePaise(item.totalPricePaise)}</span>}
                       {canReview && (
                         item.reviewed
@@ -110,6 +158,12 @@ export default function CustomerOrders() {
                 )
               })}</ul>
               : <p className="mt-3 text-sm text-[var(--muted)]">No item details are available for this order.</p>}
+            <DeliveredInvitationFiles
+              files={invitationFiles}
+              loading={invitationFilesLoading}
+              error={invitationFilesError}
+              hasInvitationItems={detail.items?.some((item) => item.categoryId === 'invitations')}
+            />
             {Array.isArray(detail.statusEvents) && detail.statusEvents.length > 0 && <section className="mt-6"><h2 className="font-bold">Order updates</h2><ol className="mt-3 space-y-2">{detail.statusEvents.map((event, index) => <li key={`${event.status}-${event.createdAt}-${index}`} className="flex flex-col gap-1 rounded-xl border border-[var(--border)] p-3 text-sm sm:flex-row sm:items-center sm:justify-between"><span className="font-medium capitalize">{statusLabel(event.status)}</span><time className="text-xs text-[var(--muted)]">{formatDate(event.createdAt)}</time></li>)}</ol></section>}
             {['paid','partially_refunded','refunded'].includes(detail.paymentStatus) && <Link className="primary-button mt-6 inline-flex" to={`/account/receipt/${encodeURIComponent(orderNumber)}`}>View payment receipt</Link>}
             <p className="mt-5 text-sm text-[var(--muted)]">Need help with this order? <Link to="/contact" className="text-blue-500">Contact support</Link>.</p>

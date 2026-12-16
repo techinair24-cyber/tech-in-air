@@ -4,12 +4,18 @@ const customerServiceIds = new Set([
   'career-resume-review-update-services'
 ])
 
+function isSupportedCustomerDocumentProduct(productId) {
+  return customerServiceIds.has(productId) ||
+    (typeof productId === 'string' && /^invitation-[a-z0-9-]+$/.test(productId))
+}
+
 const documentMimeTypes = new Set([
   'application/pdf',
   'application/msword',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'image/jpeg',
-  'image/png'
+  'image/png',
+  'image/webp'
 ])
 
 const documentIdPattern =
@@ -28,7 +34,7 @@ export function normalizeStoreCustomerDocuments(value) {
       typeof document === 'object' &&
       !Array.isArray(document) &&
       documentIdPattern.test(document.clientUploadId || '') &&
-      customerServiceIds.has(document.productId) &&
+      isSupportedCustomerDocumentProduct(document.productId) &&
       typeof document.fileName === 'string' &&
       document.fileName.length > 0 &&
       document.fileName.length <= 255 &&

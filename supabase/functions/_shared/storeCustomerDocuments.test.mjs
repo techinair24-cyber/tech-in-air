@@ -30,6 +30,13 @@ async function getMigrationFunction(name) {
   return migration.slice(start, end)
 }
 
+async function getInvitationMigration() {
+  return readFile(
+    new URL('../../migrations/20261215220000_store_digital_invitation_customer_photos.sql', import.meta.url),
+    'utf8'
+  )
+}
+
 test('backend accepts supported document metadata within the configured size cap', () => {
   assert.deepEqual(validateStoreCustomerDocumentMetadata(validDocument), validDocument)
   assert.doesNotThrow(() => validateStoreCustomerDocumentMetadata({
@@ -38,6 +45,47 @@ test('backend accepts supported document metadata within the configured size cap
     contentType: 'image/jpeg',
     fileSizeBytes: STORE_CUSTOMER_DOCUMENT_MAX_BYTES
   }))
+})
+
+test('invitation customer uploads accept photos only and support WebP', () => {
+  const photo = {
+    ...validDocument,
+    productId: 'invitation-wedding-invitation',
+    fileName: 'family-photo.webp',
+    contentType: 'image/webp'
+  }
+  assert.deepEqual(validateStoreCustomerDocumentMetadata(photo), photo)
+  assert.throws(
+    () => validateStoreCustomerDocumentMetadata({
+      ...photo,
+      fileName: 'event-details.pdf',
+      contentType: 'application/pdf'
+    }),
+    /Use a PDF/
+  )
+  assert.equal(
+    validateStoreCustomerDocumentSignature(
+      'image/webp',
+      new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50])
+    ),
+    true
+  )
+})
+
+test('database migration permits invitation photos while retaining order-bound upload checks', async () => {
+  const migration = await getInvitationMigration()
+  const reserveFunction = migration.slice(
+    migration.indexOf('CREATE OR REPLACE FUNCTION public.reserve_store_customer_document_upload(')
+  )
+  assert.match(migration, /product_id ~ '\^invitation-\[a-z0-9-\]\+\$'/)
+  assert.match(migration, /'image\/webp'/)
+  assert.match(reserveFunction, /customer_access_token_hash = p_access_token_hash/)
+  assert.match(reserveFunction, /store_order_items[\s\S]*product_id = p_product_id/)
+  assert.match(migration, /ADD COLUMN order_item_id uuid REFERENCES public\.store_order_items\(id\)/)
+  assert.match(reserveFunction, /item\.configuration->'photoUploadIds' @> jsonb_build_array\(p_client_upload_id::text\)/)
+  assert.match(migration, /store_customer_documents_active_invitation_hash_idx/)
+  assert.match(reserveFunction, /p_product_id ~ '\^invitation-\[a-z0-9-\]\+\$'/)
+  assert.match(reserveFunction, /image\/jpeg', 'image\/png', 'image\/webp/)
 })
 
 test('backend rejects unsupported extensions, mismatched MIME types, invalid paths and oversized files', () => {

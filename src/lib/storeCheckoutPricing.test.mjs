@@ -7,6 +7,7 @@ import { RESUME_JOB_ROLES } from '../data/resumeConfiguration.js'
 
 const resumeProduct = storeProducts.find((product) => product.id === 'career-fresher-resume')
 const role = RESUME_JOB_ROLES.find((item) => item.industryId === 'software-it')
+const weddingInvitation = storeProducts.find((product) => product.id === 'invitation-wedding-invitation')
 
 function basicResume(overrides = {}) {
   return {
@@ -22,6 +23,26 @@ function basicResume(overrides = {}) {
     addOnIds: [],
     configuration: { deliverySpeed: 'standard' },
     quantity: 1,
+    ...overrides
+  }
+}
+
+function basicInvitation(overrides = {}) {
+  return {
+    productId: weddingInvitation.id,
+    productSlug: weddingInvitation.slug,
+    packageId: 'invitation-base',
+    configuration: {
+      designId: weddingInvitation.styleIds[0],
+      languages: ['english', 'kannada'],
+      photoUploadIds: ['123e4567-e89b-42d3-a456-426614174000'],
+      eventTitle: 'A new beginning',
+      hostName: 'Ada and Charles',
+      eventDate: '2027-01-15',
+      venueName: 'The Grand Hall',
+      brideName: 'Ada',
+      groomName: 'Charles'
+    },
     ...overrides
   }
 }
@@ -116,4 +137,37 @@ test('recalculates linked services and update services from approved packages', 
 
   assert.equal(linked.totalPaise, 19900)
   assert.equal(updated.totalPaise, 4900)
+})
+
+test('prices approved invitation products with language and photo additions only on the server', () => {
+  const invitations = storeProducts.filter((product) =>
+    product.categoryId === 'invitations' && product.status === 'active'
+  )
+  assert.equal(invitations.length, 46)
+  assert.equal(invitations.filter((product) => product.priceApproval === 'approved').length, 46)
+
+  const result = priceStoreCheckoutItems([basicInvitation()])
+  assert.equal(result.subtotalPaise, 13700)
+  assert.equal(result.items[0].pricingBreakdown.basePricePaise, 9900)
+  assert.equal(result.items[0].pricingBreakdown.languagePricePaise, 1900)
+  assert.equal(result.items[0].pricingBreakdown.photoPricePaise, 1900)
+  assert.equal(result.items[0].categoryId, 'invitations')
+})
+
+test('blocks unapproved invitation pricing and malformed customer-photo references', () => {
+  const unapprovedProducts = storeProducts.map((product) =>
+    product.id === weddingInvitation.id
+      ? { ...product, priceApproval: 'proposed' }
+      : product
+  )
+  assert.throws(
+    () => priceStoreCheckoutItems([basicInvitation()], { products: unapprovedProducts }),
+    (error) => error instanceof StoreCheckoutPricingError && error.code === 'proposed_price'
+  )
+  expectPricingError([basicInvitation({
+    configuration: {
+      ...basicInvitation().configuration,
+      photoUploadIds: ['not-a-upload-id']
+    }
+  })], 'invalid_configuration')
 })

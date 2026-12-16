@@ -32,6 +32,11 @@ import {
 import { priceStoreCheckoutItems } from '../lib/storeCheckoutPricing.mjs'
 import { createStoreCartEntry, getStoreEntryKey } from '../lib/storeCartEntries'
 import {
+  INVITATION_DIGITAL_NOTICE,
+  INVITATION_LANGUAGES,
+  INVITATION_STYLES
+} from '../data/digitalInvitations'
+import {
   getCheckoutAttemptTokens,
   invokeStoreFunction,
   loadRazorpayCheckoutScript,
@@ -229,14 +234,18 @@ function CheckoutOrderLine({ product, pricingItem }) {
     countryCode: entry.countryCode,
     packageId: entry.packageId
   })
+  const isInvitation = product.categoryId === 'invitations'
+  const invitationStyle = INVITATION_STYLES.find(
+    (style) => style.id === entry.configuration?.designId
+  )?.name
 
   return (
     <article className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
       <div className="flex items-start gap-3">
         <div className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--card)] text-blue-500">
-          {product.image && !imageFailed ? (
+          {(product.thumbnail || product.image) && !imageFailed ? (
             <img
-              src={product.image}
+              src={product.thumbnail || product.image}
               alt=""
               className="h-full w-full object-cover"
               loading="lazy"
@@ -290,6 +299,23 @@ function CheckoutOrderLine({ product, pricingItem }) {
           <dt className="inline font-semibold">Delivery speed: </dt>
           <dd className="inline">{entry.configuration?.deliverySpeed === 'priority' ? 'Priority' : 'Standard'}</dd>
         </div>
+        {isInvitation && (
+          <>
+            <div><dt className="inline font-semibold">Design: </dt><dd className="inline">{invitationStyle || 'To be confirmed'}</dd></div>
+            <div><dt className="inline font-semibold">Event: </dt><dd className="inline">{entry.configuration?.eventTitle || '—'}</dd></div>
+            <div><dt className="inline font-semibold">Host: </dt><dd className="inline">{entry.configuration?.hostName || '—'}</dd></div>
+            <div><dt className="inline font-semibold">Event date: </dt><dd className="inline">{entry.configuration?.eventDate || '—'}</dd></div>
+            <div className="sm:col-span-2">
+              <dt className="inline font-semibold">Languages: </dt>
+              <dd className="inline">
+                {(entry.configuration?.languages || [])
+                  .map((id) => INVITATION_LANGUAGES.find((language) => language.id === id)?.name || id)
+                  .join(', ') || 'English'}
+              </dd>
+            </div>
+            <div><dt className="inline font-semibold">Customer photos: </dt><dd className="inline">{entry.configuration?.photoUploadIds?.length || 0}</dd></div>
+          </>
+        )}
       </dl>
 
       {servicePricing?.lines?.length > 0 && (
@@ -307,6 +333,16 @@ function CheckoutOrderLine({ product, pricingItem }) {
               <AlertCircle size={15} className="mt-0.5 shrink-0" />
               <span>This professional ATS/Premium price is provisional and cannot be purchased online.</span>
             </li>
+          )}
+          {isInvitation && pricingItem?.pricingBreakdown?.lines?.length > 0 && (
+            <ul className="mt-4 space-y-2 border-t border-[var(--border)] pt-4 text-xs">
+              {pricingItem.pricingBreakdown.lines.map((line) => (
+                <li key={line.label} className="flex justify-between gap-3">
+                  <span className="text-[var(--muted)]">{line.label}</span>
+                  <span className="shrink-0 font-medium">{formatStorePaise(line.amountPaise)}</span>
+                </li>
+              ))}
+            </ul>
           )}
         </ul>
       )}
@@ -418,6 +454,9 @@ export default function StoreCheckout() {
     ? Math.max(0, pricing.subtotalPaise - (appliedCoupon?.discountPaise || 0))
     : null
   const isZeroPayable = payablePaise === 0 && Boolean(appliedCoupon)
+  const containsInvitations = checkoutProducts.some(
+    (product) => product.categoryId === 'invitations'
+  )
 
   useEffect(() => {
     if (
@@ -639,6 +678,10 @@ export default function StoreCheckout() {
       document.status !== 'removed' &&
       !excludedDocumentIds.current.has(document.id)
     )
+    if (failedDocuments.some((document) => document.productId?.startsWith('invitation-'))) {
+      setErrorMessage('Selected invitation photos are part of the confirmed price. Retry their secure upload or return to the cart; they cannot be removed after the order is created.')
+      return
+    }
     if (failedDocuments.length === 0 && removedDocumentIds.current.size === 0) {
       setUploadDecisionRequired(false)
       return
@@ -974,6 +1017,11 @@ export default function StoreCheckout() {
               Confirm your contact and delivery preferences, then review your selected digital service.
               No physical shipping address is required.
             </p>
+            {containsInvitations && (
+              <p className="mt-3 max-w-2xl rounded-xl border border-blue-500/25 bg-blue-500/[0.06] p-3 text-xs leading-5 text-[var(--muted)]">
+                {INVITATION_DIGITAL_NOTICE}
+              </p>
+            )}
           </div>
           <div className="flex shrink-0 items-center gap-2 self-start rounded-full border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-xs font-medium text-[var(--muted)] sm:self-auto">
             <Lock size={15} className="text-blue-500" aria-hidden="true" />
@@ -1413,8 +1461,18 @@ export default function StoreCheckout() {
                   Choose how to continue
                 </p>
                 <p className="mt-1 text-xs leading-5 text-amber-800 dark:text-amber-200">
-                  Payment will not start until you retry the failed uploads or explicitly continue without those optional documents.
+                  Payment will not start until selected files are securely uploaded.
                 </p>
+                {supportingDocuments.some((document) =>
+                  document.productId?.startsWith('invitation-') &&
+                  document.status !== 'uploaded' &&
+                  document.status !== 'removed' &&
+                  !excludedDocumentIds.current.has(document.id)
+                ) && (
+                  <p className="mt-2 text-xs leading-5 text-amber-900 dark:text-amber-100">
+                    Selected invitation photos are part of the confirmed price and cannot be skipped after order creation.
+                  </p>
+                )}
                 <div className="mt-3 flex flex-wrap gap-2">
                   {supportingDocuments.some((document) =>
                     document.status !== 'uploaded' &&
@@ -1441,14 +1499,21 @@ export default function StoreCheckout() {
                       Return to Cart to re-select files
                     </Link>
                   )}
-                  <button
-                    type="button"
-                    disabled={isBusy}
-                    onClick={continueWithoutFailedDocuments}
-                    className="rounded-lg border border-amber-700/40 px-3 py-2 text-xs font-semibold text-amber-800 dark:text-amber-200 disabled:opacity-50"
-                  >
-                    Continue without failed documents
-                  </button>
+                  {!supportingDocuments.some((document) =>
+                    document.productId?.startsWith('invitation-') &&
+                    document.status !== 'uploaded' &&
+                    document.status !== 'removed' &&
+                    !excludedDocumentIds.current.has(document.id)
+                  ) && (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={continueWithoutFailedDocuments}
+                      className="rounded-lg border border-amber-700/40 px-3 py-2 text-xs font-semibold text-amber-800 dark:text-amber-200 disabled:opacity-50"
+                    >
+                      Continue without failed documents
+                    </button>
+                  )}
                 </div>
               </div>
             )}

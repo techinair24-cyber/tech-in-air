@@ -14,8 +14,15 @@ import {
 } from 'lucide-react'
 
 import { useStore } from '../context/StoreContext'
+import {
+  INVITATION_DIGITAL_NOTICE,
+  INVITATION_LANGUAGES,
+  INVITATION_STYLES
+} from '../data/digitalInvitations'
 import { formatStorePaise } from '../lib/storePricing'
 import { getStoreEntryKey } from '../lib/storeCartEntries'
+import DeliveredInvitationFiles from '../components/store/DeliveredInvitationFiles.jsx'
+import { loadStoreInvitationDeliverables } from '../lib/storeInvitationDeliverables.mjs'
 import {
   buildStoreOrderTimeline,
   getStoreOrderStatusLabel,
@@ -41,11 +48,13 @@ const nestedConfigurationKeys = [
 
 function cartEntryFromOrderItem(item) {
   const configuration = item.configuration || {}
-  const nestedConfiguration = Object.fromEntries(
-    nestedConfigurationKeys
-      .filter((key) => configuration[key] !== undefined)
-      .map((key) => [key, configuration[key]])
-  )
+  const nestedConfiguration = item.categoryId === 'invitations'
+    ? configuration
+    : Object.fromEntries(
+        nestedConfigurationKeys
+          .filter((key) => configuration[key] !== undefined)
+          .map((key) => [key, configuration[key]])
+      )
 
   return {
     productSlug: item.productSlug,
@@ -66,6 +75,32 @@ function cartEntryFromOrderItem(item) {
     configuration: nestedConfiguration,
     quantity: item.quantity
   }
+}
+
+function normalizedInvitationConfiguration(configuration = {}) {
+  return Object.fromEntries(
+    Object.keys(configuration)
+      .filter((key) => !['packageId', 'packageName', 'photoCount', 'pricingConfigId'].includes(key))
+      .filter((key) => configuration[key] !== '' && configuration[key] !== null && configuration[key] !== undefined)
+      .sort()
+      .map((key) => [
+        key,
+        Array.isArray(configuration[key])
+          ? [...configuration[key]].sort()
+          : configuration[key]
+      ])
+  )
+}
+
+function matchesPurchasedCartEntry(entry, item) {
+  if (item.categoryId !== 'invitations') {
+    return getStoreEntryKey(entry) === getStoreEntryKey(cartEntryFromOrderItem(item))
+  }
+  const configuration = item.configuration || {}
+  return entry.productSlug === item.productSlug &&
+    entry.packageId === configuration.packageId &&
+    JSON.stringify(normalizedInvitationConfiguration(entry.configuration)) ===
+      JSON.stringify(normalizedInvitationConfiguration(configuration))
 }
 
 function paymentLabel(status) {
@@ -95,6 +130,9 @@ export default function StoreOrderConfirmation() {
   const [order, setOrder] = useState(null)
   const [loading, setLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState('')
+  const [invitationFiles, setInvitationFiles] = useState([])
+  const [invitationFilesLoading, setInvitationFilesLoading] = useState(false)
+  const [invitationFilesError, setInvitationFilesError] = useState('')
   const [refreshKey, setRefreshKey] = useState(0)
   const removedItems = useRef(new Set())
 
@@ -127,6 +165,25 @@ export default function StoreOrderConfirmation() {
     setOrder(data)
     setErrorMessage('')
     setLoading(false)
+    if (['delivered', 'completed'].includes(data.orderStatus)
+      && data.items?.some((item) => item.categoryId === 'invitations')) {
+      setInvitationFilesLoading(true)
+      setInvitationFilesError('')
+      try {
+        setInvitationFiles(await loadStoreInvitationDeliverables(orderNumber, accessToken))
+      } catch (fileError) {
+        setInvitationFiles([])
+        setInvitationFilesError(fileError instanceof Error
+          ? fileError.message
+          : 'Delivered invitation files could not be loaded securely.')
+      } finally {
+        setInvitationFilesLoading(false)
+      }
+    } else {
+      setInvitationFiles([])
+      setInvitationFilesError('')
+      setInvitationFilesLoading(false)
+    }
     return data
   }, [orderNumber])
 
@@ -158,9 +215,15 @@ export default function StoreOrderConfirmation() {
 
     for (const item of order.items) {
       const target = cartEntryFromOrderItem(item)
-      const key = getStoreEntryKey(target)
+      const key = item.categoryId === 'invitations'
+        ? JSON.stringify([
+            item.productSlug,
+            item.configuration?.packageId,
+            normalizedInvitationConfiguration(item.configuration)
+          ])
+        : getStoreEntryKey(target)
       if (removedItems.current.has(key)) continue
-      const matchingEntry = cart.find((entry) => getStoreEntryKey(entry) === key)
+      const matchingEntry = cart.find((entry) => matchesPurchasedCartEntry(entry, item))
       if (matchingEntry) {
         removeFromCart(matchingEntry)
       }
@@ -174,6 +237,9 @@ export default function StoreOrderConfirmation() {
   const isFullyRefunded = order?.paymentStatus === 'refunded'
   const isPartiallyRefunded = order?.paymentStatus === 'partially_refunded'
   const isRefunded = isFullyRefunded || isPartiallyRefunded
+  const hasInvitationItems = order?.items?.some(
+    (item) => item.categoryId === 'invitations'
+  )
   const isOrderCancelled = order?.orderStatus === 'cancelled'
   const isReconciliationRequired = order?.paymentReconciliationRequired === true
   const trackingResponseReady = typeof order?.paymentReconciliationRequired === 'boolean' &&
@@ -524,6 +590,11 @@ export default function StoreOrderConfirmation() {
                   </dl>
                 )}
                 <div className="mt-4 space-y-3">
+                  {hasInvitationItems && (
+                    <p className="rounded-xl border border-blue-500/25 bg-blue-500/[0.06] p-4 text-xs leading-5 text-[var(--muted)]">
+                      {INVITATION_DIGITAL_NOTICE}
+                    </p>
+                  )}
                   {(order.items || []).map((item, index) => {
                     const canReview = ['delivered', 'completed'].includes(order.orderStatus)
                       && ['paid', 'free'].includes(order.paymentStatus)
@@ -562,6 +633,24 @@ export default function StoreOrderConfirmation() {
                         {item.configuration?.deliverySpeed && (
                           <li>Delivery speed: {item.configuration.deliverySpeed}</li>
                         )}
+                        {item.categoryId === 'invitations' && (
+                          <>
+                            <li>
+                              Design: {INVITATION_STYLES.find(
+                                (style) => style.id === item.configuration?.designId
+                              )?.name || 'To be confirmed'}
+                            </li>
+                            <li>Event: {item.configuration?.eventTitle || '—'}</li>
+                            <li>Host: {item.configuration?.hostName || '—'}</li>
+                            <li>Event date: {item.configuration?.eventDate || '—'}</li>
+                            <li>
+                              Languages: {(item.configuration?.languages || [])
+                                .map((id) => INVITATION_LANGUAGES.find((language) => language.id === id)?.name || id)
+                                .join(', ') || 'English'}
+                            </li>
+                            <li>Customer photos: {item.configuration?.photoUploadIds?.length || 0}</li>
+                          </>
+                        )}
                         {item.pricingBreakdown?.deliveryEstimate && (
                           <li className="font-medium text-[var(--foreground)]">
                             Estimated delivery: {item.pricingBreakdown.deliveryEstimate}
@@ -582,6 +671,12 @@ export default function StoreOrderConfirmation() {
                     )
                   })}
                 </div>
+                <DeliveredInvitationFiles
+                  files={invitationFiles}
+                  loading={invitationFilesLoading}
+                  error={invitationFilesError}
+                  hasInvitationItems={hasInvitationItems}
+                />
               </section>
 
               <section className="grid gap-3">

@@ -3,6 +3,7 @@ import { getPriceBreakdown } from '../lib/storePricing.js'
 import { RESUME_INDUSTRIES, RESUME_JOB_ROLES, RESUME_EXPERIENCE_LEVELS, RESUME_PACKAGES, RESUME_ADD_ONS } from './resumeConfiguration.js'
 import { MARKETPLACE_CATEGORIES, createDraftMarketplaceProducts } from './marketplaceConfiguration.js'
 import { CAREER_PRICING, CAREER_SERVICE_IDS } from './careerServices.js'
+import { digitalInvitationProducts, INVITATION_OCCASIONS } from './digitalInvitations.js'
 
 export {
   formatStorePrice,
@@ -108,12 +109,9 @@ export const STORE_CATEGORIES = [
   {
     id: 'invitations',
     name: 'Digital Invitation Cards',
-    description: 'Personalized invitations for your special occasions.',
+    description: 'Personalized digital invitations for weddings, family occasions, celebrations and business events. No physical cards are printed or shipped.',
     image: '/Images/store/invitations.webp',
-    subcategories: MARKETPLACE_CATEGORIES.find((category) => category.id === 'invitations')?.families.map((name, index) => ({
-      id: `invitations-family-${index + 1}`,
-      name
-    })) || []
+    subcategories: INVITATION_OCCASIONS
   },
   {
     id: 'creator-kits',
@@ -365,6 +363,7 @@ export const storeProducts = [
     usageLicense: '',
     createdAt: ''
   },
+  ...digitalInvitationProducts,
   ...createDraftMarketplaceProducts()
 ]
 
@@ -472,7 +471,8 @@ export function getCategoryStartingPackage(
     .filter(
       (product) =>
         product.categoryId === categoryId &&
-        product.status === PRODUCT_STATUS.ACTIVE
+        product.status === PRODUCT_STATUS.ACTIVE &&
+        (categoryId !== 'invitations' || product.priceApproval === 'approved')
     )
     .map((product) => getProductStartingPackage(product))
     .filter(Boolean)
@@ -559,27 +559,27 @@ export function getStoreProducts({
     const searchableText = [
       product.name,
       product.description,
-      'resume',
-      'cv',
       categoryDetails?.name,
       categoryDetails?.description,
       subcategoryName,
-      ...(RESUME_MARKETS
-        .filter((market) =>
-          product.countryOptions?.includes(market.id)
-        )
-        .map((market) => market.name)),
       ...(selectedPackages.flatMap((packageOption) => [
         packageOption.name,
         ...(packageOption.features || [])
       ])),
       ...(product.configurationOptions || []),
       ...(product.searchTerms || []),
-      ...RESUME_INDUSTRIES.map((industry) => industry.name),
-      ...RESUME_JOB_ROLES.map((role) => role.name),
-      ...RESUME_EXPERIENCE_LEVELS.map((level) => level.name),
-      ...RESUME_PACKAGES.map((resumePackage) => resumePackage.name),
-      ...RESUME_ADD_ONS.map((addOn) => addOn.name),
+      ...(product.categoryId === 'career' ? [
+        'resume',
+        'cv',
+        ...RESUME_MARKETS
+          .filter((market) => product.countryOptions?.includes(market.id))
+          .map((market) => market.name),
+        ...RESUME_INDUSTRIES.map((industry) => industry.name),
+        ...RESUME_JOB_ROLES.map((role) => role.name),
+        ...RESUME_EXPERIENCE_LEVELS.map((level) => level.name),
+        ...RESUME_PACKAGES.map((resumePackage) => resumePackage.name),
+        ...RESUME_ADD_ONS.map((addOn) => addOn.name)
+      ] : []),
       ...(product.tags || []),
       ...(product.searchTerms || [])
     ].filter(Boolean).join(' ').toLowerCase()

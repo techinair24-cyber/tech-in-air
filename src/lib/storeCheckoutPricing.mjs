@@ -5,9 +5,14 @@ import {
   storeProducts
 } from '../data/storeProducts.js'
 import { getCareerConfigurationPricing } from '../data/careerServices.js'
+import {
+  INVITATION_LANGUAGES,
+  INVITATION_STYLES
+} from '../data/digitalInvitations.js'
 import { toStorePaise } from './storePricing.js'
 
 export const STORE_PRICING_VERSION = 'career-services-2026-12-01'
+export const INVITATION_PRICING_VERSION = 'digital-invitations-2026-12-16-v1'
 
 const allowedItemKeys = new Set([
   'productId',
@@ -36,6 +41,43 @@ const allowedConfigurationKeys = new Set([
   'deliverySpeed',
   'additionalJobRole',
   'additionalCountryCode'
+])
+const invitationConfigurationKeys = new Set([
+  'designId',
+  'colorTheme',
+  'customTheme',
+  'languages',
+  'otherLanguage',
+  'exactWording',
+  'photoUploadIds',
+  'eventTitle',
+  'hostName',
+  'eventDate',
+  'eventTime',
+  'venueName',
+  'venueAddress',
+  'mapsLink',
+  'rsvpName',
+  'rsvpContact',
+  'invitationMessage',
+  'brideName',
+  'groomName',
+  'brideFamily',
+  'groomFamily',
+  'ceremonyDetails',
+  'receptionDetails',
+  'birthdayPerson',
+  'birthdayAge',
+  'birthdayTheme',
+  'businessName',
+  'eventName',
+  'organizerName',
+  'chiefGuest',
+  'eventSchedule',
+  'ceremonyName',
+  'personOrFamilyName',
+  'religiousVenue',
+  'customRequirements'
 ])
 
 export class StoreCheckoutPricingError extends Error {
@@ -113,6 +155,16 @@ function normalizeItem(rawItem, products) {
     candidate.id === productId &&
     candidate.slug === productSlug
   )
+  if (product?.categoryId === 'invitations') {
+    return normalizeInvitationItem({
+      rawItem,
+      product,
+      productId,
+      productSlug,
+      packageId,
+      quantity
+    })
+  }
   if (
     !product ||
     product.status !== PRODUCT_STATUS.ACTIVE ||
@@ -239,6 +291,185 @@ function normalizeItem(rawItem, products) {
   }
 }
 
+function normalizeInvitationItem({
+  rawItem,
+  product,
+  productId,
+  productSlug,
+  packageId,
+  quantity
+}) {
+  if (
+    product.status !== PRODUCT_STATUS.ACTIVE ||
+    product.type !== PRODUCT_TYPES.CUSTOM ||
+    product.priceApproval !== 'approved'
+  ) {
+    throw new StoreCheckoutPricingError(
+      'proposed_price',
+      'This invitation price is awaiting approval and is not available for checkout.'
+    )
+  }
+  if (quantity !== 1 || packageId !== 'invitation-base') {
+    throw new StoreCheckoutPricingError('invalid_item', 'The invitation configuration is invalid.')
+  }
+  const packageOption = getPublishedPackage(product, packageId)
+  if (!packageOption || packageOption.availability !== 'available') {
+    throw new StoreCheckoutPricingError('unavailable_package', 'This invitation is not available for checkout.')
+  }
+  const configuration = rawItem.configuration === undefined
+    ? {}
+    : rawItem.configuration
+  if (!isRecord(configuration)) {
+    throw new StoreCheckoutPricingError('invalid_configuration', 'The invitation details are invalid.')
+  }
+  assertKnownKeys(configuration, invitationConfigurationKeys, 'invalid_configuration')
+  if (Object.values(configuration).some((value) =>
+    value !== null && typeof value !== 'string' && !Array.isArray(value)
+  )) {
+    throw new StoreCheckoutPricingError('invalid_configuration', 'The invitation details are invalid.')
+  }
+
+  const languages = configuration.languages
+  const photoUploadIds = configuration.photoUploadIds
+  if (
+    !Array.isArray(languages) ||
+    languages.length < 1 ||
+    languages.length > INVITATION_LANGUAGES.length ||
+    languages.some((id) => typeof id !== 'string') ||
+    new Set(languages).size !== languages.length ||
+    languages.some((id) => !INVITATION_LANGUAGES.some((language) => language.id === id)) ||
+    !Array.isArray(photoUploadIds) ||
+    photoUploadIds.length > 5 ||
+    photoUploadIds.some((id) => typeof id !== 'string' ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) ||
+    new Set(photoUploadIds).size !== photoUploadIds.length
+  ) {
+    throw new StoreCheckoutPricingError('invalid_configuration', 'The selected invitation languages or photos are invalid.')
+  }
+
+  const getText = (key, maxLength, required = false) => {
+    const value = configuration[key] === undefined || configuration[key] === null
+      ? ''
+      : configuration[key]
+    if (
+      typeof value !== 'string' ||
+      value.length > maxLength ||
+      (required && value.trim().length < 2)
+    ) {
+      throw new StoreCheckoutPricingError('invalid_configuration', 'Complete the required invitation details.')
+    }
+    return value.trim()
+  }
+
+  const designId = getText('designId', 80, true)
+  if (!product.styleIds.includes(designId) ||
+      !INVITATION_STYLES.some((style) => style.id === designId)) {
+    throw new StoreCheckoutPricingError('invalid_configuration', 'Choose an available invitation design.')
+  }
+  const otherLanguage = getText('otherLanguage', 60, languages.includes('other'))
+  if (languages.includes('other') && otherLanguage.toLowerCase() === 'other') {
+    throw new StoreCheckoutPricingError('invalid_configuration', 'Enter the name of the custom language.')
+  }
+
+  const normalizedConfiguration = {
+    ...Object.fromEntries(
+      [...invitationConfigurationKeys]
+        .filter((key) => !['languages', 'photoUploadIds'].includes(key))
+        .map((key) => [key, getText(key, key === 'exactWording' || key === 'invitationMessage' || key === 'customRequirements' ? 3000 : 500)])
+        .filter(([, value]) => value !== '')
+    ),
+    designId,
+    languages: [...languages].sort(),
+    photoUploadIds: [...photoUploadIds].sort(),
+    photoCount: photoUploadIds.length,
+    otherLanguage
+  }
+  for (const key of ['eventTitle', 'hostName', 'eventDate', 'venueName']) {
+    if (!normalizedConfiguration[key] || normalizedConfiguration[key].length < 2) {
+      throw new StoreCheckoutPricingError('invalid_configuration', 'Complete the required invitation details.')
+    }
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(normalizedConfiguration.eventDate)) {
+    throw new StoreCheckoutPricingError('invalid_configuration', 'Enter a valid event date.')
+  }
+  if (product.formType === 'wedding' &&
+      (!normalizedConfiguration.brideName || !normalizedConfiguration.groomName)) {
+    throw new StoreCheckoutPricingError('invalid_configuration', 'Enter the bride and groom names.')
+  }
+  if (product.formType === 'birthday' && !normalizedConfiguration.birthdayPerson) {
+    throw new StoreCheckoutPricingError('invalid_configuration', 'Enter the birthday person’s name.')
+  }
+  if (product.formType === 'business' &&
+      (!normalizedConfiguration.businessName || !normalizedConfiguration.eventName)) {
+    throw new StoreCheckoutPricingError('invalid_configuration', 'Enter the business and event names.')
+  }
+  if (product.formType === 'religious' && !normalizedConfiguration.ceremonyName) {
+    throw new StoreCheckoutPricingError('invalid_configuration', 'Enter the ceremony name.')
+  }
+
+  const basePricePaise = toStorePaise(packageOption.price)
+  if (
+    !Number.isSafeInteger(basePricePaise) ||
+    basePricePaise !== product.basePrice * 100
+  ) {
+    throw new StoreCheckoutPricingError('unapproved_price', 'This invitation price is not approved for online checkout.')
+  }
+  const languagePricePaise = languages.reduce((sum, id) =>
+    sum + (INVITATION_LANGUAGES.find((language) => language.id === id)?.additionalPaise || 0), 0)
+  const photoPricePaise = photoUploadIds.length * 1900
+  const totalPricePaise = basePricePaise + languagePricePaise + photoPricePaise
+  const lines = [
+    { label: 'Base digital invitation', amountPaise: basePricePaise, included: false }
+  ]
+  if (languagePricePaise > 0) {
+    lines.push({ label: `Additional languages (${languages.filter((id) => id !== 'english').length})`, amountPaise: languagePricePaise, included: false })
+  }
+  if (photoPricePaise > 0) {
+    lines.push({ label: `Customer photos (${photoUploadIds.length} × ₹19)`, amountPaise: photoPricePaise, included: false })
+  }
+
+  return {
+    productId,
+    productSlug,
+    productName: product.name,
+    categoryId: product.categoryId,
+    packageId: packageOption.id,
+    packageName: packageOption.name,
+    countryCode: null,
+    configuration: {
+      packageId: packageOption.id,
+      packageName: packageOption.name,
+      ...normalizedConfiguration
+    },
+    selectedAddons: [],
+    deliverySpeed: 'standard',
+    quantity: 1,
+    unitPricePaise: totalPricePaise,
+    totalPricePaise,
+    pricingBreakdown: {
+      version: INVITATION_PRICING_VERSION,
+      basePricePaise,
+      photoPricePaise,
+      languagePricePaise,
+      deliveryEstimate: packageOption.deliveryDuration,
+      lines,
+      subtotalPaise: totalPricePaise,
+      discountPaise: 0,
+      taxPaise: 0,
+      totalPaise: totalPricePaise
+    },
+    checkoutConfiguration: {
+      productId,
+      productSlug,
+      packageId: packageOption.id,
+      countryCode: null,
+      addOnIds: [],
+      configuration: normalizedConfiguration,
+      quantity: 1
+    }
+  }
+}
+
 export function priceStoreCheckoutItems(rawItems, { products = storeProducts } = {}) {
   if (!Array.isArray(rawItems) || rawItems.length < 1 || rawItems.length > 10) {
     throw new StoreCheckoutPricingError('invalid_items', 'Select between one and ten available items.')
@@ -262,6 +493,8 @@ export function priceStoreCheckoutItems(rawItems, { products = storeProducts } =
     taxPaise: 0,
     totalPaise: subtotalPaise,
     currency: 'INR',
-    pricingVersion: STORE_PRICING_VERSION
+    pricingVersion: items.some((item) => item.categoryId === 'invitations')
+      ? `${STORE_PRICING_VERSION}+${INVITATION_PRICING_VERSION}`
+      : STORE_PRICING_VERSION
   }
 }

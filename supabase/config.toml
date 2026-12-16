@@ -18,6 +18,9 @@ verify_jwt = false
 [functions.store-customer-documents]
 verify_jwt = false
 
+[functions.store-invitation-deliverables]
+verify_jwt = false
+
 [functions.store-validate-coupon]
 verify_jwt = false
 

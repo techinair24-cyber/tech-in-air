@@ -11,7 +11,8 @@ const documentTypes = {
   '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
-  '.png': 'image/png'
+  '.png': 'image/png',
+  '.webp': 'image/webp'
 }
 
 const serviceProductIds = new Set([
@@ -19,6 +20,11 @@ const serviceProductIds = new Set([
   'career-linkedin-profile-services',
   'career-resume-review-update-services'
 ])
+
+function isSupportedDocumentProduct(productId) {
+  return serviceProductIds.has(productId) ||
+    (typeof productId === 'string' && /^invitation-[a-z0-9-]+$/.test(productId))
+}
 
 function isRecord(value) {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value))
@@ -63,8 +69,10 @@ export function validateStoreCustomerDocumentMetadata({
     ? fileName.match(/\.[^.]+$/)?.[0]?.toLowerCase()
     : null
   const expectedType = extension ? documentTypes[extension] : null
+  const isInvitationProduct = typeof productId === 'string' &&
+    /^invitation-[a-z0-9-]+$/.test(productId)
   if (
-    !serviceProductIds.has(productId) ||
+    !isSupportedDocumentProduct(productId) ||
     typeof clientUploadId !== 'string' ||
     !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(clientUploadId) ||
     typeof fileName !== 'string' ||
@@ -73,6 +81,7 @@ export function validateStoreCustomerDocumentMetadata({
     /[\/\\\u0000-\u001f]/.test(fileName) ||
     !expectedType ||
     expectedType !== contentType ||
+    (isInvitationProduct && !['image/jpeg', 'image/png', 'image/webp'].includes(contentType)) ||
     !Number.isSafeInteger(fileSizeBytes) ||
     fileSizeBytes < 1 ||
     fileSizeBytes > STORE_CUSTOMER_DOCUMENT_MAX_BYTES ||
@@ -81,7 +90,7 @@ export function validateStoreCustomerDocumentMetadata({
   ) {
     fail(
       'invalid_document',
-      'Use a PDF, DOC, DOCX, JPG, JPEG, or PNG file no larger than 10 MB.'
+      'Use a PDF, DOC, DOCX, JPG, JPEG, PNG, or WebP file no larger than 10 MB.'
     )
   }
   return {
@@ -111,6 +120,13 @@ export function validateStoreCustomerDocumentSignature(contentType, bytes) {
   }
   if (contentType === 'image/png') {
     return startsWith(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)
+  }
+  if (contentType === 'image/webp') {
+    return startsWith(0x52, 0x49, 0x46, 0x46) &&
+      bytes[8] === 0x57 &&
+      bytes[9] === 0x45 &&
+      bytes[10] === 0x42 &&
+      bytes[11] === 0x50
   }
   return false
 }
@@ -202,7 +218,7 @@ async function findStoredFile(service, document) {
     fail('invalid_document_content', 'The uploaded document did not match its declared size.')
   }
 
-  const bytes = new Uint8Array(await blob.slice(0, 8).arrayBuffer())
+  const bytes = new Uint8Array(await blob.slice(0, 12).arrayBuffer())
   if (!validateStoreCustomerDocumentSignature(document.content_type, bytes)) {
     await removeUnverifiedFile(service, document.object_path)
     fail('invalid_document_content', 'The uploaded file content does not match its file type.')

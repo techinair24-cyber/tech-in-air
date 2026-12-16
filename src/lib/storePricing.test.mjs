@@ -185,7 +185,7 @@ test('keeps nine categories, the approved ₹99 resume ID and four career servic
     19900
   )
   assert.ok(storeProducts
-    .filter((product) => product.categoryId !== 'career')
+    .filter((product) => !['career', 'invitations'].includes(product.categoryId))
     .every((product) => product.status === PRODUCT_STATUS.DRAFT))
   assert.deepEqual(
     storeProducts.filter((product) => product.categoryId === 'career')
