@@ -15,6 +15,8 @@ import StoreFilters from './StoreFilters'
 import {
   storeProducts,
   getStoreProducts,
+  getStoreProductCategoryIds,
+  getStoreProductForCategory,
   getStoreCategory,
   RESUME_MARKETS,
   PRODUCT_STATUS
@@ -122,12 +124,12 @@ export default function StoreProductGrid({
     return products.filter(
       (product) =>
         product.status === PRODUCT_STATUS.ACTIVE ||
-        (product.categoryId === 'gaming' && product.status === PRODUCT_STATUS.COMING_SOON)
+        product.status === PRODUCT_STATUS.COMING_SOON
     )
   }, [products])
   const categoryProducts = useMemo(() => activeCategory === 'all'
     ? activeProducts
-    : activeProducts.filter((product) => product.categoryId === activeCategory),
+    : activeProducts.filter((product) => getStoreProductCategoryIds(product).includes(activeCategory)),
   [activeProducts, activeCategory])
 
   const filteredProducts = useMemo(() => {
@@ -217,7 +219,7 @@ export default function StoreProductGrid({
       (role) => role.name.toLowerCase() === search.trim().toLowerCase()
     )?.name || null
   const availableCategoryIds = [...new Set(
-    activeProducts.map((product) => product.categoryId)
+    activeProducts.flatMap(getStoreProductCategoryIds)
   )]
   const categoryTabs = [
     { id: 'all', name: 'All Products' },
@@ -226,9 +228,10 @@ export default function StoreProductGrid({
       .filter(Boolean)
       .map((item) => ({ id: item.id, name: item.name }))
   ]
-  const featuredProducts = ['career', 'invitations', 'gaming'].map((categoryId) => {
-    const categoryProducts = activeProducts.filter((product) => product.categoryId === categoryId)
-    return categoryProducts.find((product) => product.featured) || categoryProducts[0] || null
+  const featuredProducts = ['career', 'invitations', 'gaming', 'creator-kits'].map((categoryId) => {
+    const categoryProducts = activeProducts.filter((product) => getStoreProductCategoryIds(product).includes(categoryId))
+    const featured = categoryProducts.find((product) => product.featured) || categoryProducts[0] || null
+    return getStoreProductForCategory(featured, categoryId)
   }).filter(Boolean)
   const isInitialAllView = activeCategory === 'all' &&
     search.trim() === '' &&
@@ -628,7 +631,7 @@ export default function StoreProductGrid({
           <div className={gridClass}>
 
             {displayedProducts.map((product) => (
-              <div key={product.id || product.slug} className="min-w-0">
+              <div key={`${product.id || product.slug}-${product.categoryId}`} className="min-w-0">
                 <StoreProductCard
                   product={product}
                   countryCode={countryCode}

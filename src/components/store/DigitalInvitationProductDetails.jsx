@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft,
   ArrowRight,
   ImagePlus,
-  Maximize2,
   ShoppingCart,
   Trash2
 } from 'lucide-react'
@@ -20,7 +19,6 @@ import {
   INVITATION_DIGITAL_NOTICE,
   INVITATION_LANGUAGES
 } from '../../data/digitalInvitations'
-import { createInvitationPreviewDataUrl } from '../../lib/invitationArtwork'
 import {
   createStoreCartEntry,
   getStoreEntryKey
@@ -193,13 +191,9 @@ export default function DigitalInvitationProductDetails({ product }) {
       ])
       .filter(([, record]) => record)
   ))
-  const [selectedSample, setSelectedSample] = useState(null)
-  const [visibleDesignCount, setVisibleDesignCount] = useState(8)
-  const [designStyleFilter, setDesignStyleFilter] = useState('all')
-  const [previewZoom, setPreviewZoom] = useState(1)
   const [selectedDesign, setSelectedDesign] = useState(() => {
     const savedDesignId = originalConfiguration.selectedDesignId
-    return product.images.find((image) => image.id === savedDesignId) || product.images[0] || null
+    return product.images.find((image) => image.id === savedDesignId) || null
   })
   const [photoError, setPhotoError] = useState('')
   const [isCheckingPhotos, setIsCheckingPhotos] = useState(false)
@@ -250,13 +244,6 @@ export default function DigitalInvitationProductDetails({ product }) {
   const relatedProducts = getStoreProducts({
     category: 'invitations'
   }).filter((item) => item.slug !== product.slug).slice(0, 3)
-  const activePreview = selectedDesign || selectedSample || product.images[0]
-  const approximatePreview = useMemo(() => createInvitationPreviewDataUrl(
-    product,
-    activePreview?.id || 'classic',
-    configuration
-  ), [product, activePreview?.id, configuration.eventTitle, configuration.hostName, configuration.eventDate, configuration.eventTime, configuration.venueName])
-
   useEffect(() => {
     const nextUrls = {}
     for (const document of customerDocuments) {
@@ -266,23 +253,6 @@ export default function DigitalInvitationProductDetails({ product }) {
     setPhotoUrls(nextUrls)
     return () => Object.values(nextUrls).forEach((url) => URL.revokeObjectURL(url))
   }, [customerDocuments, documentFiles])
-
-  useEffect(() => {
-    if (!selectedSample) return
-    function closeOnEscape(event) {
-      if (event.key === 'Escape') setSelectedSample(null)
-      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-        const index = product.images.findIndex((image) => image.id === selectedSample.id)
-        if (index >= 0) {
-          const delta = event.key === 'ArrowLeft' ? -1 : 1
-          const nextIndex = (index + delta + product.images.length) % product.images.length
-          setSelectedSample(product.images[nextIndex])
-        }
-      }
-    }
-    document.addEventListener('keydown', closeOnEscape)
-    return () => document.removeEventListener('keydown', closeOnEscape)
-  }, [selectedSample, product.images])
 
   function updateField(key, value) {
     setFields((previous) => ({ ...previous, [key]: value }))
@@ -471,7 +441,7 @@ export default function DigitalInvitationProductDetails({ product }) {
           <div className="mt-5 rounded-xl border border-amber-500/30 bg-amber-500/[0.06] p-4 text-sm leading-6">
             <strong>Digital Product Only.</strong>{' '}
             {INVITATION_DIGITAL_NOTICE.replace(/^Digital Product Only\.\s*/, '')}
-            {' '}Artwork is a sample preview; your final invitation is personalized after fulfillment.
+            {' '}The product cover is promotional artwork; no invitation gallery samples are currently displayed. Your final invitation is personalized from your event details.
           </div>
 
           {!priceApproved && (
@@ -480,78 +450,31 @@ export default function DigitalInvitationProductDetails({ product }) {
             </p>
           )}
 
-          <section id="designs" className="mt-7 scroll-mt-24">
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <h2 className="text-lg font-semibold">Premium design gallery</h2>
-              <span className="text-xs text-[var(--muted)]">
-                Preview only · {product.invitationFormat === 'animated' ? '10 playable videos' : '10 original layouts'}
+          <section id="designs" className="mt-7 scroll-mt-24 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5">
+            <h2 className="text-lg font-semibold">Custom design</h2>
+            <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
+              We are preparing original invitation artwork. Until verified samples are available, no template previews are shown. Choose a style preference below and we will create the design from your event details.
+            </p>
+            <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-blue-500/30 bg-blue-500/[0.05] p-4 text-sm">
+              <input
+                type="radio"
+                name="invitation-design"
+                checked={!selectedDesign}
+                onChange={() => setSelectedDesign(null)}
+                className="mt-1 accent-blue-600"
+              />
+              <span>
+                <strong className="block">Create a custom invitation</strong>
+                <span className="mt-1 block text-xs leading-5 text-[var(--muted)]">
+                  Your chosen style, wording, and event requirements guide an original layout.
+                </span>
               </span>
-            </div>
-            <div className="mb-4 flex flex-wrap gap-2">
-              <button type="button" onClick={() => setDesignStyleFilter('all')} aria-pressed={designStyleFilter === 'all'} className={`rounded-full border px-3 py-2 text-xs font-semibold ${designStyleFilter === 'all' ? 'border-blue-500 bg-blue-500/10 text-blue-500' : 'border-[var(--border)]'}`}>All styles</button>
-              {product.images.map((image) => (
-                <button key={`filter-${image.id}`} type="button" onClick={() => setDesignStyleFilter(image.styleId || image.id)} aria-pressed={designStyleFilter === (image.styleId || image.id)} className={`rounded-full border px-3 py-2 text-xs font-semibold ${designStyleFilter === (image.styleId || image.id) ? 'border-blue-500 bg-blue-500/10 text-blue-500' : 'border-[var(--border)]'}`}>{image.label}</button>
-              ))}
-            </div>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-              {product.images
-                .filter((image) => designStyleFilter === 'all' || (image.styleId || image.id) === designStyleFilter)
-                .slice(0, visibleDesignCount)
-                .map((image) => (
-                image.videoSrc ? (
-                  <article key={image.id} className={`overflow-hidden rounded-xl border ${selectedDesign?.id === image.id ? 'border-blue-500 ring-2 ring-blue-500/20' : 'border-[var(--border)]'}`}>
-                    <video
-                      src={image.videoSrc}
-                      poster={image.src}
-                      controls
-                      muted
-                      playsInline
-                      preload="none"
-                      aria-label={`${product.name}: ${image.label} fictional video sample preview`}
-                      className="aspect-[3/4] w-full bg-slate-950 object-cover"
-                      onClick={() => setSelectedDesign(image)}
-                    />
-                    <button type="button" onClick={() => setSelectedDesign(image)} className="block min-h-10 w-full p-2 text-left text-xs font-semibold">
-                      {selectedDesign?.id === image.id ? 'Selected · ' : ''}{image.label}
-                    </button>
-                  </article>
-                ) : (
-                  <div key={image.id} className={`group overflow-hidden rounded-xl border ${selectedDesign?.id === image.id ? 'border-blue-500 ring-2 ring-blue-500/20' : 'border-[var(--border)]'}`}>
-                    <button type="button" onClick={() => setSelectedSample(image)} className="block w-full text-left" aria-label={`Open ${image.label} full-screen preview`}>
-                      <img src={image.src} alt={`${product.name}: ${image.label} fictional sample preview`} loading="lazy" decoding="async" className="aspect-[3/4] w-full object-cover transition group-hover:scale-[1.02]" />
-                    </button>
-                    <button type="button" onClick={() => {
-                      setSelectedDesign(image)
-                      setSelectedStyle(image.styleId || image.id)
-                    }} className="block min-h-10 w-full p-2 text-left text-xs font-semibold">
-                      {selectedDesign?.id === image.id ? 'Selected · ' : ''}{image.label}
-                    </button>
-                  </div>
-                )
-              ))}
-            </div>
-            {product.images.filter((image) => designStyleFilter === 'all' || (image.styleId || image.id) === designStyleFilter).length > visibleDesignCount && (
-              <button type="button" onClick={() => setVisibleDesignCount((count) => count + 8)} className="mt-4 min-h-11 rounded-xl border border-[var(--border)] px-5 py-3 text-sm font-semibold hover:border-blue-500/50">
-                Load more designs
-              </button>
+            </label>
+            {originalEntry && selectedDesign && (
+              <p className="mt-3 text-xs text-[var(--muted)]">
+                Existing cart selection retained for compatibility: {selectedDesign.label} ({selectedDesign.id}).
+              </p>
             )}
-          </section>
-
-          <section className="mt-7 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 sm:p-5">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="text-lg font-semibold">Approximate personalized preview</h2>
-              <span className="rounded-full bg-blue-500/10 px-2.5 py-1 text-[10px] font-semibold text-blue-600">Not final artwork</span>
-            </div>
-            <div className="mt-4 grid gap-4 sm:grid-cols-[180px_1fr]">
-              <img src={approximatePreview} alt={`Approximate ${product.name} design preview`} className="mx-auto aspect-[3/4] w-40 rounded-xl border border-[var(--border)] object-cover sm:mx-0" />
-              <div className="min-w-0 space-y-2 text-sm">
-                <p><span className="font-medium">Event:</span> {fields.eventTitle || 'Add an event title'}</p>
-                <p><span className="font-medium">Host:</span> {fields.hostName || 'Add host or organizer names'}</p>
-                <p><span className="font-medium">Date:</span> {fields.eventDate || 'Add event date'}</p>
-                <p><span className="font-medium">Venue:</span> {fields.venueName || 'Add venue name'}</p>
-                <p className="pt-2 text-xs leading-5 text-[var(--muted)]">Customer text is treated as plain text. This approximate preview does not guarantee final typography, fit, translation or layout.</p>
-              </div>
-            </div>
           </section>
         </div>
 
@@ -726,44 +649,6 @@ export default function DigitalInvitationProductDetails({ product }) {
           <div><dt className="font-semibold">Can I request changes?</dt><dd className="mt-1 text-[var(--muted)]">One minor revision is included for small text corrections. Major redesigns or additional revisions may be quoted for your approval.</dd></div>
         </dl>
       </section>
-
-      {selectedSample && (
-        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/85 p-4" role="dialog" aria-modal="true" aria-label={`${selectedSample.label} full-screen sample preview`} onMouseDown={(event) => {
-          if (event.target === event.currentTarget) setSelectedSample(null)
-        }}>
-          <button type="button" onClick={() => setSelectedSample(null)} className="absolute right-4 top-4 z-10 rounded-full bg-white px-4 py-2 text-sm font-semibold text-slate-900">
-            Close
-          </button>
-          <button type="button" aria-label="Previous design" onClick={() => {
-            const index = product.images.findIndex((image) => image.id === selectedSample.id)
-            setSelectedSample(product.images[(index - 1 + product.images.length) % product.images.length])
-            setPreviewZoom(1)
-          }} className="absolute left-4 top-1/2 z-10 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white text-slate-900">‹</button>
-          <button type="button" aria-label="Next design" onClick={() => {
-            const index = product.images.findIndex((image) => image.id === selectedSample.id)
-            setSelectedSample(product.images[(index + 1) % product.images.length])
-            setPreviewZoom(1)
-          }} className="absolute right-4 top-1/2 z-10 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white text-slate-900">›</button>
-          <div className="max-h-[90vh] max-w-[min(90vw,720px)] overflow-auto">
-            <button type="button" onClick={() => setPreviewZoom((zoom) => zoom >= 2 ? 1 : zoom + 0.25)} className="mb-2 ml-auto block rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-white" aria-label="Zoom preview">
-              Zoom {Math.round(previewZoom * 100)}%
-            </button>
-            {selectedSample.videoSrc ? (
-              <video src={selectedSample.videoSrc} poster={selectedSample.src} controls autoPlay playsInline muted className="mx-auto max-h-[78vh] w-full rounded-xl bg-slate-950 object-contain" />
-            ) : (
-              <img src={selectedSample.src} alt={`${product.name} ${selectedSample.label} preview`} style={{ width: `${previewZoom * 100}%`, maxWidth: 'none' }} className="mx-auto max-h-[78vh] rounded-xl object-contain" />
-            )}
-            <p className="mt-2 flex items-center justify-center gap-2 text-center text-sm text-white"><Maximize2 size={15} />Sample preview · {selectedSample.label}</p>
-            <button type="button" onClick={() => {
-              setSelectedDesign(selectedSample)
-              setSelectedStyle(selectedSample.styleId || selectedSample.id)
-              setSelectedSample(null)
-            }} className="mx-auto mt-3 block rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white">
-              Select Design &amp; Customize
-            </button>
-          </div>
-        </div>
-      )}
 
       {!priceApproved && (
         <p className="sr-only">The listed proposed price must be approved before this invitation can be purchased.</p>

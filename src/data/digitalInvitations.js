@@ -1,5 +1,4 @@
 import {
-  createInvitationPreviewDataUrl,
   INVITATION_SAMPLE_VARIANTS,
   INVITATION_VIDEO_SAMPLE_VARIANTS
 } from '../lib/invitationArtwork.js'
@@ -67,12 +66,11 @@ const weddingStyles = [
   'kerala-traditional', 'karnataka-traditional', 'south-indian-traditional',
   'north-indian-traditional', 'modern-indian', 'royal-luxury', 'minimalist',
   'floral', 'pastel', 'black-and-gold', 'white-and-gold', 'vintage',
-  'watercolor', 'elegant-typography', 'custom-theme'
+  'watercolor', 'nature-inspired', 'cinematic', 'elegant-typography',
+  'custom-theme'
 ]
 const familyStyles = [
-  'christian-traditional', 'hindu-traditional', 'muslim-traditional',
-  'kerala-traditional', 'karnataka-traditional', 'south-indian-traditional',
-  'north-indian-traditional', 'modern-indian', 'royal-luxury', 'minimalist',
+  'modern-indian', 'royal-luxury', 'minimalist',
   'floral', 'pastel', 'vintage', 'watercolor', 'nature-inspired',
   'elegant-typography', 'custom-theme'
 ]
@@ -85,12 +83,25 @@ const businessStyles = [
   'modern-indian', 'minimalist', 'black-and-gold', 'white-and-gold',
   'professional-corporate', 'elegant-typography', 'cinematic', 'custom-theme'
 ]
-const religiousStyles = [
-  'christian-traditional', 'hindu-traditional', 'muslim-traditional',
-  'kerala-traditional', 'karnataka-traditional', 'south-indian-traditional',
-  'north-indian-traditional', 'modern-indian', 'minimalist', 'floral',
-  'white-and-gold', 'vintage', 'watercolor', 'nature-inspired',
+const christianStyles = [
+  'christian-traditional', 'royal-luxury', 'minimalist', 'floral', 'pastel',
+  'white-and-gold', 'watercolor', 'nature-inspired', 'cinematic',
   'elegant-typography', 'custom-theme'
+]
+const hinduStyles = [
+  'hindu-traditional', 'kerala-traditional', 'karnataka-traditional',
+  'south-indian-traditional', 'north-indian-traditional', 'modern-indian',
+  'royal-luxury', 'minimalist', 'floral', 'pastel', 'watercolor',
+  'nature-inspired', 'cinematic', 'elegant-typography', 'custom-theme'
+]
+const muslimStyles = [
+  'muslim-traditional', 'royal-luxury', 'minimalist', 'floral', 'pastel',
+  'black-and-gold', 'white-and-gold', 'watercolor', 'nature-inspired',
+  'cinematic', 'elegant-typography', 'custom-theme'
+]
+const neutralCeremonyStyles = [
+  'modern-indian', 'minimalist', 'floral', 'pastel', 'white-and-gold',
+  'watercolor', 'nature-inspired', 'elegant-typography', 'custom-theme'
 ]
 const educationStyles = [
   'modern-indian', 'minimalist', 'pastel', 'cartoon-playful',
@@ -149,12 +160,22 @@ const productRows = [
 const styleSetByForm = {
   wedding: weddingStyles,
   family: familyStyles,
-  religious: religiousStyles,
   business: businessStyles,
   education: educationStyles,
   party: celebrationStyles,
   birthday: ['modern-indian', 'minimalist', 'floral', 'pastel', 'watercolor', 'nature-inspired', 'cartoon-playful', 'elegant-typography', 'cinematic', 'custom-theme'],
-  general: [...new Set([...familyStyles, ...businessStyles])]
+  general: [...new Set([...familyStyles, ...businessStyles])],
+  religious: neutralCeremonyStyles
+}
+
+const religiousStylesByProduct = {
+  'baptism-christening-invitation': christianStyles,
+  'first-holy-communion': christianStyles,
+  'confirmation-ceremony': christianStyles,
+  'church-event': christianStyles,
+  'nikah-invitation': muslimStyles,
+  'walima-invitation': muslimStyles,
+  'puja-religious-ceremony': hinduStyles
 }
 
 const eventLabels = {
@@ -173,7 +194,7 @@ const supportedLanguages = INVITATION_LANGUAGES.map(({ id }) => id)
 export const digitalInvitationProducts = productRows.map(
   ([slugPart, name, price, occasion, formType, confirmedPrice, format]) => {
     const slug = `digital-${slugPart}`
-    const styles = styleSetByForm[formType]
+    const styles = religiousStylesByProduct[slugPart] || styleSetByForm[formType]
     const product = {
       id: `invitation-${slugPart}`,
       slug,
@@ -188,6 +209,7 @@ export const digitalInvitationProducts = productRows.map(
       formType,
       eventLabel: eventLabels[formType] || eventLabels.general,
       previewDetails: 'Fictional sample · date and venue shown as placeholders',
+      galleryArtworkDirectory: `/Images/invitation-gallery-artwork/${slug}`,
       shortDescription: `A personalized ${format === 'animated' ? 'video' : 'digital'} invitation prepared for your ${name.toLowerCase().replace(/ invitation( card)?$/i, '')}.`,
       description: 'A personalized digital invitation service. Preview artwork is illustrative; the finished invitation is created from your approved event details.',
       statusLabel: confirmedPrice ? 'Price confirmed' : 'Proposed price · approval required before production release',

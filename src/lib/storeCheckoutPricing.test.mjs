@@ -55,6 +55,7 @@ function basicGaming(overrides = {}) {
       configuration: {
         channelName: 'NightByte',
         gameName: 'Fictional Arena',
+        contentCategory: 'Gaming',
         videoTitle: 'Final Match',
         thumbnailText: 'WIN!',
         videoType: 'thumbnail',
@@ -204,13 +205,47 @@ test('prices Gaming Asset thumbnails at ₹49 or ₹49 plus a ₹10 photo upgrad
   const personalized = priceStoreCheckoutItems([basicGaming({
     configuration: {
       ...basicGaming().configuration,
-      customerPhotoIncluded: 'yes'
+      customerPhotoIncluded: 'yes',
+      customerPhotoUploadId: '123e4567-e89b-42d3-a456-426614174007'
     }
   })])
   assert.equal(personalized.totalPaise, 5900)
   assert.equal(personalized.items[0].pricingBreakdown.basePricePaise, 4900)
   assert.equal(personalized.items[0].pricingBreakdown.photoPricePaise, 1000)
   assert.equal(personalized.items[0].categoryId, 'gaming')
+})
+
+test('shared thumbnail validates supported non-gaming content categories at the approved price', () => {
+  const result = priceStoreCheckoutItems([basicGaming({
+    configuration: {
+      ...basicGaming().configuration,
+      contentCategory: 'Business',
+      gameName: '',
+      customerRequirements: 'Keep the brand colors unchanged.',
+      customerPhotoIncluded: 'no'
+    }
+  })])
+  assert.equal(result.totalPaise, 4900)
+  assert.equal(result.items[0].configuration.contentCategory, 'Business')
+  assert.equal(result.items[0].configuration.customerRequirements, 'Keep the brand colors unchanged.')
+  expectPricingError([basicGaming({
+    configuration: {
+      ...basicGaming().configuration,
+      contentCategory: 'Unlisted category'
+    }
+  })], 'invalid_configuration')
+  expectPricingError([basicGaming({
+    configuration: {
+      ...basicGaming().configuration,
+      platform: 'Unsupported platform'
+    }
+  })], 'invalid_configuration')
+  expectPricingError([basicGaming({
+    configuration: {
+      ...basicGaming().configuration,
+      customerRequirements: 'x'.repeat(5001)
+    }
+  })], 'invalid_configuration')
 })
 
 test('rejects invalid Gaming Asset dimensions and product identifiers', () => {
@@ -226,4 +261,10 @@ test('rejects invalid Gaming Asset dimensions and product identifiers', () => {
     productId: 'gaming-channel-logo',
     productSlug: 'gaming-channel-logo'
   })], 'unapproved_price')
+  expectPricingError([basicGaming({
+    configuration: {
+      ...basicGaming().configuration,
+      customerPhotoIncluded: 'yes'
+    }
+  })], 'invalid_configuration')
 })

@@ -42,7 +42,10 @@ export default function StoreProductCard({
   const TypeIcon = isDigital ? Download : ShoppingBag
 
   const coverImage = getStoreProductCover(product)
-  const image = coverImage || category?.image || ''
+  const image = coverImage ||
+    (product.status === 'coming-soon' && product.artworkPath
+      ? ''
+      : category?.image || '')
 
   const startingPackage =
     getProductStartingPackage(product, countryCode)
@@ -70,8 +73,14 @@ export default function StoreProductCard({
       )
     : 0
 
+  const productSearchParams = new URLSearchParams()
+  if (preselectRole) productSearchParams.set('role', preselectRole)
+  if (product.categoryListings?.[product.categoryId]) {
+    productSearchParams.set('category', product.categoryId)
+  }
+  const productQuery = productSearchParams.toString()
   const productUrl =
-    `/store/product/${encodeURIComponent(product.slug)}${preselectRole ? `?role=${encodeURIComponent(preselectRole)}` : ''}`
+    `/store/product/${encodeURIComponent(product.slug)}${productQuery ? `?${productQuery}` : ''}`
 
   return (
     <article className="group relative flex h-full min-w-0 flex-col overflow-hidden rounded-[20px] border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-blue-500/40 hover:shadow-xl dark:shadow-[0_8px_24px_rgba(0,0,0,0.18)] dark:hover:shadow-[0_18px_38px_rgba(0,0,0,0.32)]">
@@ -127,6 +136,12 @@ export default function StoreProductCard({
           <span className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-slate-950/80 px-2.5 py-1.5 text-[10px] font-semibold text-white shadow-sm backdrop-blur-md">
             <Sparkles size={13} />
             Featured
+          </span>
+        )}
+
+        {product.status === 'coming-soon' && (
+          <span className="absolute bottom-3 right-3 rounded-full bg-slate-950/85 px-2.5 py-1.5 text-[10px] font-semibold text-white">
+            Coming Soon
           </span>
         )}
       </Link>
@@ -201,7 +216,7 @@ export default function StoreProductCard({
 
               <span className="text-[1.35rem] font-bold leading-none tracking-tight text-[var(--foreground)]">
                 {currentPrice === null
-                  ? 'Contact for pricing'
+                  ? product.status === 'coming-soon' ? 'Coming Soon' : 'Contact for pricing'
                   : product.categoryId === 'invitations' && product.priceApproval === 'proposed'
                     ? `Proposed ${formatStorePaise(currentPrice)}`
                     : product.categoryId === 'career'
@@ -229,7 +244,7 @@ export default function StoreProductCard({
                   to={`${productUrl}#designs`}
                   className="flex min-h-11 items-center justify-center gap-1 rounded-xl border border-[var(--border)] px-2 py-2 text-center text-xs font-semibold text-[var(--foreground)] transition hover:border-blue-500/50"
                 >
-                  View Designs
+                  Choose Style
                 </Link>
                 <Link
                   to={`${productUrl}#customize`}
@@ -244,7 +259,9 @@ export default function StoreProductCard({
                 to={productUrl}
                 className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary-button-bg)] px-4 py-3 text-sm font-semibold text-white transition-colors duration-200 hover:bg-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
               >
-                {product.categoryId === 'career'
+                {product.status === 'coming-soon'
+                  ? 'View planned service'
+                  : product.categoryId === 'career'
                   ? 'Configure Resume Service'
                   : 'View Details'}
                 <ArrowUpRight size={17} strokeWidth={1.8} />

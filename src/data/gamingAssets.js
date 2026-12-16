@@ -17,6 +17,26 @@ export const GAMING_STYLES = [
   { id: 'professional-creator', name: 'Professional Creator' }
 ]
 
+export const GAMING_GALLERY_ARTWORK_DIRECTORY = '/Images/gaming-gallery-artwork'
+export const GAMING_GALLERY_ARTWORK_REQUIREMENTS = [
+  'battle-royale',
+  'open-world',
+  'racing',
+  'horror',
+  'survival',
+  'action',
+  'esports',
+  'live-stream',
+  'giveaway',
+  'cinematic',
+  'neon-gaming',
+  'professional-creator'
+].map((styleId) => ({
+  styleId,
+  filename: `${styleId}.webp`,
+  path: `${GAMING_GALLERY_ARTWORK_DIRECTORY}/${styleId}.webp`
+}))
+
 export const GAMING_OUTPUT_DIMENSIONS = {
   youtube: { id: 'youtube-16-9', label: 'YouTube thumbnail — 16:9 (1280 × 720)' },
   shorts: { id: 'shorts-9-16', label: 'Shorts & Reels — 9:16 (1080 × 1920)' },
@@ -28,6 +48,8 @@ export const GAMING_OUTPUT_DIMENSIONS = {
 export const GAMING_CONFIG_KEYS = [
   'channelName',
   'gameName',
+  'platform',
+  'contentCategory',
   'videoTitle',
   'thumbnailText',
   'videoType',
@@ -36,8 +58,23 @@ export const GAMING_CONFIG_KEYS = [
   'selectedDesign',
   'characterOrScene',
   'customerPhotoIncluded',
+  'customerPhotoUploadId',
+  'referenceUploadId',
   'outputDimension',
-  'additionalInstructions'
+  'additionalInstructions',
+  'customerRequirements'
+]
+
+export const SHARED_THUMBNAIL_CONTENT_CATEGORIES = [
+  'Gaming',
+  'Live Stream',
+  'Technology',
+  'Vlog',
+  'Education',
+  'Entertainment',
+  'Food',
+  'Travel',
+  'Business'
 ]
 
 export const GAMING_SAMPLES = GAMING_STYLES.map((style, styleIndex) =>
@@ -82,8 +119,16 @@ export const ACTIVE_GAMING_PRODUCTS = [
     description: 'Personalized digital gaming thumbnail. Standard artwork is ₹49. Adding your customer photo is ₹59. No physical product or shipping is involved.',
     thumbnail: '/Images/gaming/covers/gaming-thumbnail.webp',
     featured: true,
+    additionalCategoryIds: ['creator-kits'],
+    categoryListings: {
+      'creator-kits': {
+        name: 'YouTube Thumbnail',
+        shortDescription: 'One shared thumbnail service for gaming, live streaming, technology, vlog, education, entertainment, food, travel and business content.',
+        subcategoryId: 'creator-youtube-thumbnail'
+      }
+    },
     tags: ['16:9', 'Gaming', '₹49 / ₹59'],
-    searchTerms: ['Gaming Thumbnail', 'YouTube thumbnail', 'gaming graphic'],
+    searchTerms: ['Gaming Thumbnail', 'YouTube thumbnail', 'gaming graphic', 'creator kits', 'business thumbnail', 'vlog thumbnail'],
     configurationOptions: GAMING_CONFIG_KEYS,
     gamingType: 'thumbnail',
     outputDimension: GAMING_OUTPUT_DIMENSIONS.youtube.id,

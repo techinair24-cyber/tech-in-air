@@ -18,7 +18,13 @@ import ApprovedReviews from '../components/ApprovedReviews'
 import PublishedPageSections from '../components/PublishedPageSections'
 import StoreProductCard from '../components/StoreProductCard'
 import projects from '../data/projects'
-import { storeProducts, getStoreCategory, PRODUCT_STATUS } from '../data/storeProducts'
+import {
+  storeProducts,
+  getStoreCategory,
+  getStoreProductCategoryIds,
+  getStoreProductForCategory,
+  PRODUCT_STATUS
+} from '../data/storeProducts'
 import { businessServices } from '../data/businessSolutions'
 import { getPageText, getPublishedSection, getSafeInternalPath, getSectionItems } from '../lib/pageContent.mjs'
 import { getPublicMediaUrl, usePublishedPage, usePublishedProjects, usePublishedServices } from '../lib/publicContent'
@@ -191,14 +197,15 @@ export default function Home() {
   const activeStoreCategoryIds = [...new Set(
     storeProducts
       .filter((product) => product.status === PRODUCT_STATUS.ACTIVE)
-      .map((product) => product.categoryId)
+      .flatMap(getStoreProductCategoryIds)
   )]
   const featuredStoreProducts = activeStoreCategoryIds.map((categoryId) => {
     const categoryProducts = storeProducts.filter((product) =>
       product.status === PRODUCT_STATUS.ACTIVE &&
-      product.categoryId === categoryId
+      getStoreProductCategoryIds(product).includes(categoryId)
     )
-    return categoryProducts.find((product) => product.featured) || categoryProducts[0] || null
+    const featured = categoryProducts.find((product) => product.featured) || categoryProducts[0] || null
+    return getStoreProductForCategory(featured, categoryId)
   }).filter(Boolean)
   const customSections = content?.sections
   const rootCta = content?.cta && typeof content.cta === 'object' ? content.cta : {}
@@ -359,7 +366,7 @@ export default function Home() {
           />
           <div className="grid grid-cols-1 gap-5 min-[420px]:grid-cols-2 lg:grid-cols-4">
             {featuredStoreProducts.map((product) => (
-              <div key={product.id || product.slug} className="min-w-0">
+              <div key={`${product.id || product.slug}-${product.categoryId}`} className="min-w-0">
                 <StoreProductCard product={product} />
                 <Link
                   to={`/store?category=${encodeURIComponent(product.categoryId)}`}

@@ -187,6 +187,101 @@ export async function verifyInvitationPhotoUploads(service, orderNumber, accessT
   }
 }
 
+export async function verifyGamingThumbnailUploads(service, orderNumber, accessTokenHash, pricing) {
+  const expectedUploads = pricing.items.flatMap((item) => {
+    if (item.categoryId !== 'gaming') return []
+    const configuration = item.configuration || {}
+    const uploads = []
+    if (configuration.customerPhotoIncluded === 'yes') {
+      uploads.push({
+        clientUploadId: configuration.customerPhotoUploadId,
+        productId: item.productId
+      })
+    }
+    if (configuration.referenceUploadId) {
+      uploads.push({
+        clientUploadId: configuration.referenceUploadId,
+        productId: item.productId
+      })
+    }
+    return uploads
+  })
+  if (expectedUploads.length === 0) return
+
+  const { data: order, error: orderError } = await service
+    .from('store_orders')
+    .select('id')
+    .eq('order_number', orderNumber)
+    .eq('customer_access_token_hash', accessTokenHash)
+    .maybeSingle()
+  if (orderError || !order?.id) {
+    throw new StoreCheckoutError(
+      'gaming_upload_unavailable',
+      'Selected Gaming Asset images could not be verified. Please retry.',
+      503
+    )
+  }
+
+  const { data: orderItems, error: orderItemsError } = await service
+    .from('store_order_items')
+    .select('id, product_id, configuration')
+    .eq('order_id', order.id)
+  if (orderItemsError || !Array.isArray(orderItems)) {
+    throw new StoreCheckoutError(
+      'gaming_upload_unavailable',
+      'Selected Gaming Asset images could not be verified. Please retry.',
+      503
+    )
+  }
+  const expectedItems = expectedUploads.map((upload) => {
+    const item = orderItems.find((candidate) =>
+      candidate.product_id === upload.productId &&
+      [
+        candidate.configuration?.customerPhotoUploadId,
+        candidate.configuration?.referenceUploadId
+      ].includes(upload.clientUploadId)
+    )
+    return item ? { ...upload, orderItemId: item.id } : null
+  })
+  if (expectedItems.some((item) => !item)) {
+    throw new StoreCheckoutError(
+      'gaming_uploads_not_uploaded',
+      'Selected Gaming Asset images are not associated with this order item.',
+      409
+    )
+  }
+
+  const uploadIds = expectedUploads.map((upload) => upload.clientUploadId)
+  const { data: documents, error: documentsError } = await service
+    .from('store_customer_documents')
+    .select('client_upload_id, order_item_id, product_id, upload_status')
+    .eq('order_id', order.id)
+    .in('client_upload_id', uploadIds)
+  if (documentsError || !Array.isArray(documents)) {
+    throw new StoreCheckoutError(
+      'gaming_upload_unavailable',
+      'Selected Gaming Asset images could not be verified. Please retry.',
+      503
+    )
+  }
+
+  if (expectedItems.some((upload) =>
+    !upload.clientUploadId ||
+    !documents.some((document) =>
+      document.upload_status === 'uploaded' &&
+      document.product_id === upload.productId &&
+      document.client_upload_id === upload.clientUploadId &&
+      document.order_item_id === upload.orderItemId
+    )
+  )) {
+    throw new StoreCheckoutError(
+      'gaming_uploads_not_uploaded',
+      'Upload the selected Gaming Asset photos before confirming your order.',
+      409
+    )
+  }
+}
+
 function requirePaymentReadiness(env) {
   if (!getStorePaymentReadiness(env).enabled) {
     throw new StoreCheckoutError('payments_disabled', 'Online payments are not enabled for this Store yet.', 503)
@@ -408,6 +503,12 @@ export async function createOrderHandler({
   }
 
   await verifyInvitationPhotoUploads(
+    service,
+    orderData.orderNumber,
+    accessTokenHash,
+    pricing
+  )
+  await verifyGamingThumbnailUploads(
     service,
     orderData.orderNumber,
     accessTokenHash,

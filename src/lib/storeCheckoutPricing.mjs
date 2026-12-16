@@ -83,6 +83,8 @@ const invitationConfigurationKeys = new Set([
 const gamingConfigurationKeys = new Set([
   'channelName',
   'gameName',
+  'platform',
+  'contentCategory',
   'videoTitle',
   'thumbnailText',
   'videoType',
@@ -91,8 +93,11 @@ const gamingConfigurationKeys = new Set([
   'selectedDesign',
   'characterOrScene',
   'customerPhotoIncluded',
+  'customerPhotoUploadId',
+  'referenceUploadId',
   'outputDimension',
-  'additionalInstructions'
+  'additionalInstructions',
+  'customerRequirements'
 ])
 
 export class StoreCheckoutPricingError extends Error {
@@ -363,11 +368,36 @@ function normalizeGamingItem({
     return value
   }
   const channelName = getText('channelName', 80, true)
-  const gameName = getText('gameName', 80, true)
+  const platform = getText('platform', 40) || 'YouTube'
+  const contentCategory = getText('contentCategory', 40) || 'Gaming'
+  const allowedPlatforms = ['YouTube', 'Twitch', 'Instagram', 'TikTok', 'Facebook', 'LinkedIn', 'Other']
+  const allowedContentCategories = [
+    'Gaming', 'Live Stream', 'Technology', 'Vlog', 'Education',
+    'Entertainment', 'Food', 'Travel', 'Business'
+  ]
+  if (
+    !allowedContentCategories.includes(contentCategory) ||
+    !allowedPlatforms.includes(platform) ||
+    (productId !== 'gaming-thumbnail' && contentCategory !== 'Gaming')
+  ) {
+    throw new StoreCheckoutPricingError('invalid_configuration', 'Choose a supported thumbnail content category.')
+  }
+  const gameName = getText('gameName', 80, contentCategory === 'Gaming')
   const selectedDesign = getText('selectedDesign', 80, true)
   const customerPhotoIncluded = getText('customerPhotoIncluded', 3, true)
   if (!['yes', 'no'].includes(customerPhotoIncluded)) {
     throw new StoreCheckoutPricingError('invalid_configuration', 'Choose a valid customer-photo option.')
+  }
+  const customerPhotoUploadId = getText('customerPhotoUploadId', 36)
+  const referenceUploadId = getText('referenceUploadId', 36)
+  const uploadIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+  if (
+    (customerPhotoIncluded === 'yes' && !uploadIdPattern.test(customerPhotoUploadId)) ||
+    (customerPhotoIncluded === 'no' && customerPhotoUploadId !== '') ||
+    (referenceUploadId && !uploadIdPattern.test(referenceUploadId)) ||
+    (referenceUploadId && referenceUploadId === customerPhotoUploadId)
+  ) {
+    throw new StoreCheckoutPricingError('invalid_configuration', 'The selected Gaming Asset uploads are invalid.')
   }
   const videoType = getText('videoType', 80, true)
   const outputDimension = getText('outputDimension', 80, true)
@@ -381,6 +411,8 @@ function normalizeGamingItem({
   const normalizedConfiguration = {
     channelName,
     gameName,
+    platform,
+    contentCategory,
     videoTitle: getText('videoTitle', 120),
     thumbnailText: getText('thumbnailText', 60),
     videoType,
@@ -389,8 +421,11 @@ function normalizeGamingItem({
     selectedDesign,
     characterOrScene: getText('characterOrScene', 1500),
     customerPhotoIncluded,
+    customerPhotoUploadId,
+    referenceUploadId,
     outputDimension,
-    additionalInstructions: getText('additionalInstructions', 3000)
+    additionalInstructions: getText('additionalInstructions', 3000),
+    customerRequirements: getText('customerRequirements', 5000)
   }
   const basePricePaise = 4900
   const photoPricePaise = customerPhotoIncluded === 'yes' ? 1000 : 0
@@ -399,7 +434,7 @@ function normalizeGamingItem({
     throw new StoreCheckoutPricingError('unapproved_price', 'This thumbnail price is not approved.')
   }
   const lines = [
-    { label: 'Standard gaming thumbnail', amountPaise: basePricePaise, included: false }
+    { label: 'Standard thumbnail', amountPaise: basePricePaise, included: false }
   ]
   if (photoPricePaise > 0) {
     lines.push({ label: 'Customer photo upgrade', amountPaise: photoPricePaise, included: false })

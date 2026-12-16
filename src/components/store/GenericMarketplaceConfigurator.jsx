@@ -22,6 +22,14 @@ export default function GenericMarketplaceConfigurator({
     () => Object.keys(configuration).length > 0,
     [configuration]
   )
+  const fields = product.configurationFields ||
+    (product.configurationOptions || []).map((label) => ({
+      id: label,
+      label,
+      type: /date|description|requirements|wording|names|colors|preferences/i.test(label)
+        ? 'textarea'
+        : 'text'
+    }))
 
   const enquiryParams = new URLSearchParams({
     storeProduct: product.name,
@@ -71,21 +79,37 @@ export default function GenericMarketplaceConfigurator({
 
         <div className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5">
           <h2 className="text-sm font-bold">Configure your requirements</h2>
+          {product.outputDimension && (
+            <p className="mt-2 text-xs text-[var(--muted)]">Output size: {product.outputDimension}</p>
+          )}
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            {(product.configurationOptions || []).map((option) => (
-              <label key={option} className="text-sm font-medium">
-                {optionLabel(option)}
-                {/(date|description|requirements|wording|names|colors|preferences)/i.test(option) ? (
+            {fields.map((field) => (
+              <label key={field.id} className="text-sm font-medium">
+                {field.label || optionLabel(field.id)}
+                {field.type === 'planned-upload' ? (
+                  <span className="mt-2 block rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-3 text-xs leading-5 text-[var(--muted)]">
+                    Secure private upload will be available after this service is approved for launch. Do not send customer photos or brand files through the enquiry form.
+                  </span>
+                ) : field.type === 'select' ? (
+                  <select
+                    value={configuration[field.id] || ''}
+                    onChange={(event) => updateOption(field.id, event.target.value)}
+                    className="mt-2 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-3 text-sm"
+                  >
+                    <option value="">Select an option</option>
+                    {(field.options || []).map((option) => <option key={option}>{option}</option>)}
+                  </select>
+                ) : field.type === 'textarea' ? (
                   <textarea
                     rows={2}
-                    value={configuration[option] || ''}
-                    onChange={(event) => updateOption(option, event.target.value)}
+                    value={configuration[field.id] || ''}
+                    onChange={(event) => updateOption(field.id, event.target.value)}
                     className="mt-2 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-3 text-sm"
                   />
                 ) : (
                   <input
-                    value={configuration[option] || ''}
-                    onChange={(event) => updateOption(option, event.target.value)}
+                    value={configuration[field.id] || ''}
+                    onChange={(event) => updateOption(field.id, event.target.value)}
                     className="mt-2 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-3 text-sm"
                   />
                 )}

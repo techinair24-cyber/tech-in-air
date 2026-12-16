@@ -5,6 +5,7 @@ import {
   createOrderHandler,
   orderStatusHandler,
   paymentWebhookHandler,
+  verifyGamingThumbnailUploads,
   verifyInvitationPhotoUploads,
   verifyPaymentHandler
 } from './storeCheckoutHandlers.mjs'
@@ -151,6 +152,94 @@ test('requires uploaded photos matching each invitation product before payment c
       product_id: expectedPhoto.productId,
       upload_status: 'uploaded'
     }]),
+    orderNumber,
+    'c'.repeat(64),
+    pricing
+  )
+})
+
+test('requires Gaming photo and reference uploads to match the same product order item', async () => {
+  const photoId = '123e4567-e89b-42d3-a456-426614174004'
+  const referenceId = '123e4567-e89b-42d3-a456-426614174005'
+  const productId = 'gaming-thumbnail'
+  const pricing = {
+    items: [{
+      categoryId: 'gaming',
+      productId,
+      configuration: {
+        customerPhotoIncluded: 'yes',
+        customerPhotoUploadId: photoId,
+        referenceUploadId: referenceId
+      }
+    }]
+  }
+  const makeService = (documents) => ({
+    from(table) {
+      const filters = {}
+      const orderItemId = '123e4567-e89b-42d3-a456-426614174007'
+      const query = {
+        select() { return this },
+        eq(field, value) { filters[field] = value; return this },
+        in(field, values) { filters[field] = values; return this },
+        async maybeSingle() {
+          assert.equal(table, 'store_orders')
+          return { data: { id: '123e4567-e89b-42d3-a456-426614174006' }, error: null }
+        },
+        then(resolve, reject) {
+          if (table === 'store_order_items') {
+            assert.equal(filters.order_id, '123e4567-e89b-42d3-a456-426614174006')
+            return Promise.resolve({
+              data: [{
+                id: orderItemId,
+                product_id: productId,
+                configuration: {
+                  customerPhotoUploadId: photoId,
+                  referenceUploadId: referenceId
+                }
+              }],
+              error: null
+            }).then(resolve, reject)
+          }
+          assert.equal(table, 'store_customer_documents')
+          assert.deepEqual(filters.client_upload_id, [photoId, referenceId])
+          return Promise.resolve({
+            data: documents.map((document) => ({
+              order_item_id: orderItemId,
+              ...document
+            })),
+            error: null
+          }).then(resolve, reject)
+        }
+      }
+      return query
+    }
+  })
+  const uploadedDocuments = [photoId, referenceId].map((client_upload_id) => ({
+    client_upload_id,
+    product_id: productId,
+    upload_status: 'uploaded'
+  }))
+
+  await assert.rejects(
+    verifyGamingThumbnailUploads(
+      makeService([{ ...uploadedDocuments[0], product_id: 'gaming-live-stream-thumbnail' }, uploadedDocuments[1]]),
+      orderNumber,
+      'c'.repeat(64),
+      pricing
+    ),
+    (error) => error.code === 'gaming_uploads_not_uploaded'
+  )
+  await assert.rejects(
+    verifyGamingThumbnailUploads(
+      makeService([{ ...uploadedDocuments[0], order_item_id: '123e4567-e89b-42d3-a456-426614174008' }, uploadedDocuments[1]]),
+      orderNumber,
+      'c'.repeat(64),
+      pricing
+    ),
+    (error) => error.code === 'gaming_uploads_not_uploaded'
+  )
+  await verifyGamingThumbnailUploads(
+    makeService(uploadedDocuments),
     orderNumber,
     'c'.repeat(64),
     pricing

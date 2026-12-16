@@ -6,6 +6,10 @@ import { CAREER_PRICING, CAREER_SERVICE_IDS } from './careerServices.js'
 import { digitalInvitationProducts, INVITATION_OCCASIONS } from './digitalInvitations.js'
 import { ACTIVE_GAMING_PRODUCTS, DRAFT_GAMING_PRODUCTS } from './gamingAssets.js'
 import { getStoreProductCover } from './storeProductImages.js'
+import {
+  COMING_SOON_CREATOR_KIT_PRODUCTS,
+  CREATOR_KIT_SUBCATEGORIES
+} from './socialMediaCreatorKits.js'
 
 export {
   formatStorePrice,
@@ -120,10 +124,7 @@ export const STORE_CATEGORIES = [
     name: 'Social Media Creator Kits',
     description: 'Creative resources for content creators and influencers.',
     image: '/Images/store/creator-kits.webp',
-    subcategories: MARKETPLACE_CATEGORIES.find((category) => category.id === 'creator-kits')?.families.map((name, index) => ({
-      id: `creator-kits-family-${index + 1}`,
-      name
-    })) || []
+    subcategories: CREATOR_KIT_SUBCATEGORIES
   },
   {
     id: 'gaming',
@@ -380,8 +381,26 @@ export const storeProducts = [
   ...digitalInvitationProducts,
   ...ACTIVE_GAMING_PRODUCTS,
   ...DRAFT_GAMING_PRODUCTS,
+  ...COMING_SOON_CREATOR_KIT_PRODUCTS,
   ...createDraftMarketplaceProducts()
 ]
+
+export function getStoreProductCategoryIds(product) {
+  return [...new Set([
+    product?.categoryId,
+    ...(Array.isArray(product?.additionalCategoryIds) ? product.additionalCategoryIds : [])
+  ].filter(Boolean))]
+}
+
+export function getStoreProductForCategory(product, categoryId) {
+  if (!product || !getStoreProductCategoryIds(product).includes(categoryId)) return null
+  if (product.categoryId === categoryId) return product
+  return {
+    ...product,
+    categoryId,
+    ...(product.categoryListings?.[categoryId] || {})
+  }
+}
 
 export function getStoreCategory(categoryId) {
   return STORE_CATEGORIES.find(
@@ -395,7 +414,7 @@ export function getStoreProduct(slug, products = storeProducts) {
       product.slug === slug &&
       (
         (product.status === PRODUCT_STATUS.ACTIVE && getPublishedPackages(product).length > 0) ||
-        (product.categoryId === 'gaming' && product.status === PRODUCT_STATUS.COMING_SOON)
+        product.status === PRODUCT_STATUS.COMING_SOON
       )
   ) || null
 }
@@ -488,7 +507,7 @@ export function getCategoryStartingPackage(
   return products
     .filter(
       (product) =>
-        product.categoryId === categoryId &&
+        getStoreProductCategoryIds(product).includes(categoryId) &&
         product.status === PRODUCT_STATUS.ACTIVE &&
         (categoryId !== 'invitations' || product.priceApproval === 'approved')
     )
@@ -506,7 +525,7 @@ export function getCategoryAvailability(
 ) {
   return products.some(
     (product) =>
-      product.categoryId === categoryId &&
+      getStoreProductCategoryIds(product).includes(categoryId) &&
       product.status === PRODUCT_STATUS.ACTIVE &&
       getPublishedPackages(product).length > 0
   )
@@ -526,22 +545,21 @@ export function getStoreProducts({
   const query = search.trim().toLowerCase()
 
   const filtered = products.filter((product) => {
-    const isGamingComingSoon = product.categoryId === 'gaming' &&
-      product.status === PRODUCT_STATUS.COMING_SOON
+    const isComingSoon = product.status === PRODUCT_STATUS.COMING_SOON
     if (
       product.status !== PRODUCT_STATUS.ACTIVE &&
-      !isGamingComingSoon
+      !isComingSoon
     ) {
       return false
     }
 
-    if (!isGamingComingSoon && getPublishedPackages(product).length === 0) {
+    if (!isComingSoon && getPublishedPackages(product).length === 0) {
       return false
     }
 
     if (
       category !== 'all' &&
-      product.categoryId !== category
+      !getStoreProductCategoryIds(product).includes(category)
     ) {
       return false
     }
@@ -567,7 +585,7 @@ export function getStoreProducts({
       return false
     }
 
-    const categoryDetails = getStoreCategory(product.categoryId)
+    const categoryDetails = getStoreCategory(category === 'all' ? product.categoryId : category)
     const selectedPackages = getPublishedPackages(
       product,
       countryCode
@@ -591,7 +609,7 @@ export function getStoreProducts({
       ])),
       ...(product.configurationOptions || []),
       ...(product.searchTerms || []),
-      ...(product.categoryId === 'career' ? [
+      ...(category === 'career' || category === 'all' && product.categoryId === 'career' ? [
         'resume',
         'cv',
         ...RESUME_MARKETS
@@ -615,7 +633,7 @@ export function getStoreProducts({
   const getDate = (product) =>
     Date.parse(product.createdAt || '') || 0
 
-  return [...filtered].sort((a, b) => {
+  const sorted = [...filtered].sort((a, b) => {
     switch (sort) {
       case 'price-low':
       case 'price-high': {
@@ -646,4 +664,8 @@ export function getStoreProducts({
         ) || getDate(b) - getDate(a)
     }
   })
+
+  return category === 'all'
+    ? sorted
+    : sorted.map((product) => getStoreProductForCategory(product, category))
 }

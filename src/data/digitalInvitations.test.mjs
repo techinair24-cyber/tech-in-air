@@ -50,3 +50,27 @@ test('all 46 invitation products have production cover artwork', async () => {
   }
   assert.equal(Object.keys(INVITATION_PRODUCT_COVER_IMAGES).length, 46)
 })
+
+test('wedding styles cover the requested traditions and non-religious aesthetics', () => {
+  const wedding = digitalInvitationProducts.find((product) => product.id === 'invitation-wedding-invitation')
+  const styleIds = new Set(wedding.styleIds)
+  for (const styleId of [
+    'christian-traditional',
+    'hindu-traditional',
+    'muslim-traditional',
+    'kerala-traditional',
+    'royal-luxury',
+    'minimalist',
+    'floral',
+    'pastel',
+    'black-and-gold',
+    'watercolor',
+    'nature-inspired',
+    'cinematic'
+  ]) assert.ok(styleIds.has(styleId), styleId)
+
+  const baptism = digitalInvitationProducts.find((product) => product.id === 'invitation-baptism-christening-invitation')
+  assert.ok(baptism.styleIds.includes('christian-traditional'))
+  assert.ok(!baptism.styleIds.includes('hindu-traditional'))
+  assert.ok(!baptism.styleIds.includes('muslim-traditional'))
+})

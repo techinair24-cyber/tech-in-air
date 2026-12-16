@@ -141,7 +141,8 @@ test('customer data is safe cart metadata and never retains file contents', () =
     fileName: document.fileName,
     fileSizeBytes: document.fileSizeBytes,
     contentType: document.contentType,
-    contentSha256: document.contentSha256
+    contentSha256: document.contentSha256,
+    role: null
   }])
   assert.equal(JSON.stringify(normalized).includes('must not persist'), false)
   assert.equal(JSON.stringify(normalized).includes('private/bucket/path'), false)
