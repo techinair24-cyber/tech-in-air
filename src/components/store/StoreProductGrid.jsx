@@ -25,6 +25,7 @@ import {
   INVITATION_LANGUAGES,
   INVITATION_STYLES
 } from '../../data/digitalInvitations'
+import { GAMING_STYLES } from '../../data/gamingAssets'
 
 function ProductSkeleton() {
   return (
@@ -69,6 +70,8 @@ export default function StoreProductGrid({
   const [invitationLanguage, setInvitationLanguage] = useState('all')
   const [minimumPrice, setMinimumPrice] = useState('')
   const [maximumPrice, setMaximumPrice] = useState('')
+  const [gamingStyle, setGamingStyle] = useState('all')
+  const [gamingType, setGamingType] = useState('all')
   const [visibleCount, setVisibleCount] = useState(8)
 
   const [localCategory, setLocalCategory] =
@@ -92,6 +95,8 @@ export default function StoreProductGrid({
     setInvitationLanguage('all')
     setMinimumPrice('')
     setMaximumPrice('')
+    setGamingStyle('all')
+    setGamingType('all')
   }, [activeCategory])
 
   useEffect(() => {
@@ -108,12 +113,16 @@ export default function StoreProductGrid({
     invitationLanguage,
     minimumPrice,
     maximumPrice
+    ,
+    gamingStyle,
+    gamingType
   ])
 
   const activeProducts = useMemo(() => {
     return products.filter(
       (product) =>
-        product.status === PRODUCT_STATUS.ACTIVE
+        product.status === PRODUCT_STATUS.ACTIVE ||
+        (product.categoryId === 'gaming' && product.status === PRODUCT_STATUS.COMING_SOON)
     )
   }, [products])
   const categoryProducts = useMemo(() => activeCategory === 'all'
@@ -132,6 +141,17 @@ export default function StoreProductGrid({
       countryCode
     })
     return matchedProducts.filter((product) => {
+      if (activeCategory === 'gaming') {
+        const price = Number(product.basePrice || 0)
+        const typeMatches = gamingType === 'all' ||
+          product.gamingType === gamingType ||
+          (gamingType === 'draft' && product.status === PRODUCT_STATUS.COMING_SOON)
+        const styleMatches = gamingStyle === 'all' ||
+          product.tags?.some((tag) => tag.toLowerCase() === gamingStyle.replace(/-/g, ' '))
+        return typeMatches && styleMatches &&
+          (minimumPrice === '' || price >= Number(minimumPrice)) &&
+          (maximumPrice === '' || price >= 0 && price <= Number(maximumPrice))
+      }
       if (activeCategory !== 'invitations') return true
       const price = Number(product.basePrice)
       return (
@@ -154,7 +174,9 @@ export default function StoreProductGrid({
     invitationStyle,
     invitationLanguage,
     minimumPrice,
-    maximumPrice
+    maximumPrice,
+    gamingStyle,
+    gamingType
   ])
 
   const hasFilters =
@@ -168,7 +190,9 @@ export default function StoreProductGrid({
     invitationStyle !== 'all' ||
     invitationLanguage !== 'all' ||
     minimumPrice !== '' ||
-    maximumPrice !== ''
+    maximumPrice !== '' ||
+    gamingStyle !== 'all' ||
+    gamingType !== 'all'
 
   function resetFilters() {
     setSearch('')
@@ -182,6 +206,8 @@ export default function StoreProductGrid({
     setInvitationLanguage('all')
     setMinimumPrice('')
     setMaximumPrice('')
+    setGamingStyle('all')
+    setGamingType('all')
   }
 
   const gridClass =
@@ -200,7 +226,7 @@ export default function StoreProductGrid({
       .filter(Boolean)
       .map((item) => ({ id: item.id, name: item.name }))
   ]
-  const featuredProducts = availableCategoryIds.map((categoryId) => {
+  const featuredProducts = ['career', 'invitations', 'gaming'].map((categoryId) => {
     const categoryProducts = activeProducts.filter((product) => product.categoryId === categoryId)
     return categoryProducts.find((product) => product.featured) || categoryProducts[0] || null
   }).filter(Boolean)
@@ -228,7 +254,9 @@ export default function StoreProductGrid({
     Number(invitationStyle !== 'all') +
     Number(invitationLanguage !== 'all') +
     Number(minimumPrice !== '') +
-    Number(maximumPrice !== '')
+    Number(maximumPrice !== '') +
+    Number(gamingStyle !== 'all') +
+    Number(gamingType !== 'all')
 
   return (
     <section
@@ -409,6 +437,42 @@ export default function StoreProductGrid({
                 <input type="number" min="0" max="10000" value={maximumPrice} onChange={(event) => setMaximumPrice(event.target.value)} className="mt-1.5 h-11 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
               </label>
             </div>
+          </div>
+        </fieldset>
+      )}
+
+      {activeCategory === 'gaming' && (
+        <fieldset className="mb-6 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4 sm:p-5">
+          <legend className="px-2 text-sm font-semibold">Gaming Asset filters</legend>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <label className="text-xs font-medium">
+              Product type
+              <select value={gamingType} onChange={(event) => setGamingType(event.target.value)} className="mt-1.5 h-11 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm">
+                <option value="all">All thumbnail types</option>
+                <option value="thumbnail">Gaming Thumbnail</option>
+                <option value="thumbnail-photo">With Customer Photo</option>
+                <option value="youtube-thumbnail">YouTube Gaming Thumbnail</option>
+                <option value="live-stream-thumbnail">Live Stream Thumbnail</option>
+                <option value="shorts-reels-thumbnail">Shorts & Reels</option>
+              </select>
+            </label>
+            <label className="text-xs font-medium">
+              Design style
+              <select value={gamingStyle} onChange={(event) => setGamingStyle(event.target.value)} className="mt-1.5 h-11 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm">
+                <option value="all">All styles</option>
+                {GAMING_STYLES.map((style) => (
+                  <option key={style.id} value={style.id}>{style.name}</option>
+                ))}
+              </select>
+            </label>
+            <label className="text-xs font-medium">
+              Minimum price
+              <input type="number" min="49" max="59" value={minimumPrice} onChange={(event) => setMinimumPrice(event.target.value)} className="mt-1.5 h-11 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
+            </label>
+            <label className="text-xs font-medium">
+              Maximum price
+              <input type="number" min="49" max="59" value={maximumPrice} onChange={(event) => setMaximumPrice(event.target.value)} className="mt-1.5 h-11 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm" />
+            </label>
           </div>
         </fieldset>
       )}

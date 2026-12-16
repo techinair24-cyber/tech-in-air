@@ -22,6 +22,7 @@ import GenericMarketplaceConfigurator from '../components/store/GenericMarketpla
 import CareerProductConfigurator from '../components/store/CareerProductConfigurator'
 import StoreCustomerInputs from '../components/store/StoreCustomerInputs'
 import DigitalInvitationProductDetails from '../components/store/DigitalInvitationProductDetails'
+import GamingAssetConfigurator from '../components/store/GamingAssetConfigurator'
 import ApprovedReviews from '../components/ApprovedReviews'
 
 import {
@@ -1380,6 +1381,10 @@ export default function StoreProductDetails() {
 
   if (product.categoryId === 'invitations') {
     return <DigitalInvitationProductDetails product={product} />
+  }
+
+  if (product.categoryId === 'gaming' && product.status === 'active') {
+    return <GamingAssetConfigurator product={product} />
   }
 
   return (

@@ -6,7 +6,9 @@ const customerServiceIds = new Set([
 
 function isSupportedCustomerDocumentProduct(productId) {
   return customerServiceIds.has(productId) ||
-    (typeof productId === 'string' && /^invitation-[a-z0-9-]+$/.test(productId))
+    (typeof productId === 'string' &&
+      (/^invitation-[a-z0-9-]+$/.test(productId) ||
+       /^gaming-[a-z0-9-]+$/.test(productId)))
 }
 
 const documentMimeTypes = new Set([

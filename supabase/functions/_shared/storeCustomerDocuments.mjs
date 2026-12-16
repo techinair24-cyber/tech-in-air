@@ -23,7 +23,9 @@ const serviceProductIds = new Set([
 
 function isSupportedDocumentProduct(productId) {
   return serviceProductIds.has(productId) ||
-    (typeof productId === 'string' && /^invitation-[a-z0-9-]+$/.test(productId))
+    (typeof productId === 'string' &&
+      (/^invitation-[a-z0-9-]+$/.test(productId) ||
+       /^gaming-[a-z0-9-]+$/.test(productId)))
 }
 
 function isRecord(value) {

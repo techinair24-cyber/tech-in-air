@@ -47,6 +47,30 @@ function basicInvitation(overrides = {}) {
   }
 }
 
+function basicGaming(overrides = {}) {
+  return {
+      productId: 'gaming-thumbnail',
+      productSlug: 'gaming-thumbnail',
+      packageId: 'gaming-thumbnail-standard',
+      configuration: {
+        channelName: 'NightByte',
+        gameName: 'Fictional Arena',
+        videoTitle: 'Final Match',
+        thumbnailText: 'WIN!',
+        videoType: 'thumbnail',
+        designStyle: 'battle-royale',
+        preferredColors: 'Blue and orange',
+        selectedDesign: 'battle-royale-01',
+        characterOrScene: 'Original masked hero',
+        customerPhotoIncluded: 'no',
+        outputDimension: 'youtube-16-9',
+        additionalInstructions: 'Keep it energetic.'
+      },
+      quantity: 1,
+      ...overrides
+  }
+}
+
 function expectPricingError(items, code) {
   assert.throws(
     () => priceStoreCheckoutItems(items),
@@ -170,4 +194,36 @@ test('blocks unapproved invitation pricing and malformed customer-photo referenc
       photoUploadIds: ['not-a-upload-id']
     }
   })], 'invalid_configuration')
+})
+
+test('prices Gaming Asset thumbnails at ₹49 or ₹49 plus a ₹10 photo upgrade', () => {
+  const standard = priceStoreCheckoutItems([basicGaming()])
+  assert.equal(standard.totalPaise, 4900)
+  assert.equal(standard.items[0].pricingBreakdown.photoPricePaise, 0)
+
+  const personalized = priceStoreCheckoutItems([basicGaming({
+    configuration: {
+      ...basicGaming().configuration,
+      customerPhotoIncluded: 'yes'
+    }
+  })])
+  assert.equal(personalized.totalPaise, 5900)
+  assert.equal(personalized.items[0].pricingBreakdown.basePricePaise, 4900)
+  assert.equal(personalized.items[0].pricingBreakdown.photoPricePaise, 1000)
+  assert.equal(personalized.items[0].categoryId, 'gaming')
+})
+
+test('rejects invalid Gaming Asset dimensions and product identifiers', () => {
+  expectPricingError([basicGaming({
+    productId: 'gaming-thumbnail',
+    productSlug: 'gaming-thumbnail',
+    configuration: {
+      ...basicGaming().configuration,
+      outputDimension: '1080x1080'
+    }
+  })], 'invalid_configuration')
+  expectPricingError([basicGaming({
+    productId: 'gaming-channel-logo',
+    productSlug: 'gaming-channel-logo'
+  })], 'unapproved_price')
 })

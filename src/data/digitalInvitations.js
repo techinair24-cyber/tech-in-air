@@ -215,7 +215,7 @@ export const digitalInvitationProducts = productRows.map(
         fileFormats: format === 'animated' ? ['MP4'] : ['JPG', 'PNG', 'PDF'],
         requirements: []
       }],
-      featured: false,
+      featured: slug === 'digital-wedding-invitation',
       requirements: ['Complete the event details before adding this invitation to your cart.'],
       usageLicense: 'Personal event use; no physical card is printed or shipped.',
       createdAt: '2026-12-16T00:00:00.000Z'

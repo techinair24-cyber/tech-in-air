@@ -13,6 +13,7 @@ import { toStorePaise } from './storePricing.js'
 
 export const STORE_PRICING_VERSION = 'career-services-2026-12-01'
 export const INVITATION_PRICING_VERSION = 'digital-invitations-2026-12-16-v1'
+export const GAMING_PRICING_VERSION = 'gaming-assets-2026-12-16-v1'
 
 const allowedItemKeys = new Set([
   'productId',
@@ -78,6 +79,20 @@ const invitationConfigurationKeys = new Set([
   'personOrFamilyName',
   'religiousVenue',
   'customRequirements'
+])
+const gamingConfigurationKeys = new Set([
+  'channelName',
+  'gameName',
+  'videoTitle',
+  'thumbnailText',
+  'videoType',
+  'designStyle',
+  'preferredColors',
+  'selectedDesign',
+  'characterOrScene',
+  'customerPhotoIncluded',
+  'outputDimension',
+  'additionalInstructions'
 ])
 
 export class StoreCheckoutPricingError extends Error {
@@ -157,6 +172,16 @@ function normalizeItem(rawItem, products) {
   )
   if (product?.categoryId === 'invitations') {
     return normalizeInvitationItem({
+      rawItem,
+      product,
+      productId,
+      productSlug,
+      packageId,
+      quantity
+    })
+  }
+  if (product?.categoryId === 'gaming') {
+    return normalizeGamingItem({
       rawItem,
       product,
       productId,
@@ -288,6 +313,135 @@ function normalizeItem(rawItem, products) {
       totalPaise: pricing.totalPaise
     },
     checkoutConfiguration: normalized
+  }
+}
+
+function normalizeGamingItem({
+  rawItem,
+  product,
+  productId,
+  productSlug,
+  packageId,
+  quantity
+}) {
+  const approvedGamingIds = new Set([
+    'gaming-thumbnail',
+    'gaming-thumbnail-with-photo',
+    'gaming-youtube-thumbnail',
+    'gaming-live-stream-thumbnail',
+    'gaming-shorts-reels-thumbnail'
+  ])
+  if (
+    product.status !== PRODUCT_STATUS.ACTIVE ||
+    product.type !== PRODUCT_TYPES.CUSTOM ||
+    product.priceApproval !== 'approved' ||
+    !approvedGamingIds.has(productId) ||
+    quantity !== 1
+  ) {
+    throw new StoreCheckoutPricingError(
+      'unapproved_price',
+      'This Gaming Asset price is awaiting approval and is not available for checkout.'
+    )
+  }
+  const packageOption = getPublishedPackage(product, packageId)
+  if (!packageOption || packageOption.availability !== 'available') {
+    throw new StoreCheckoutPricingError('unavailable_package', 'This Gaming Asset is not available for checkout.')
+  }
+  const configuration = rawItem.configuration === undefined ? {} : rawItem.configuration
+  if (!isRecord(configuration)) {
+    throw new StoreCheckoutPricingError('invalid_configuration', 'The Gaming Asset details are invalid.')
+  }
+  assertKnownKeys(configuration, gamingConfigurationKeys, 'invalid_configuration')
+  if (Object.values(configuration).some((value) => value !== null && typeof value !== 'string')) {
+    throw new StoreCheckoutPricingError('invalid_configuration', 'The Gaming Asset details are invalid.')
+  }
+  const getText = (key, maxLength, required = false) => {
+    const value = typeof configuration[key] === 'string' ? configuration[key].trim() : ''
+    if (value.length > maxLength || (required && value.length < 2)) {
+      throw new StoreCheckoutPricingError('invalid_configuration', 'Complete the required Gaming Asset details.')
+    }
+    return value
+  }
+  const channelName = getText('channelName', 80, true)
+  const gameName = getText('gameName', 80, true)
+  const selectedDesign = getText('selectedDesign', 80, true)
+  const customerPhotoIncluded = getText('customerPhotoIncluded', 3, true)
+  if (!['yes', 'no'].includes(customerPhotoIncluded)) {
+    throw new StoreCheckoutPricingError('invalid_configuration', 'Choose a valid customer-photo option.')
+  }
+  const videoType = getText('videoType', 80, true)
+  const outputDimension = getText('outputDimension', 80, true)
+  if (
+    videoType !== product.gamingType ||
+    (product.gamingType === 'shorts-reels-thumbnail' && outputDimension !== 'shorts-9-16') ||
+    (product.gamingType !== 'shorts-reels-thumbnail' && outputDimension !== 'youtube-16-9')
+  ) {
+    throw new StoreCheckoutPricingError('invalid_configuration', 'The selected Gaming Asset dimensions are invalid.')
+  }
+  const normalizedConfiguration = {
+    channelName,
+    gameName,
+    videoTitle: getText('videoTitle', 120),
+    thumbnailText: getText('thumbnailText', 60),
+    videoType,
+    designStyle: getText('designStyle', 80, true),
+    preferredColors: getText('preferredColors', 120),
+    selectedDesign,
+    characterOrScene: getText('characterOrScene', 1500),
+    customerPhotoIncluded,
+    outputDimension,
+    additionalInstructions: getText('additionalInstructions', 3000)
+  }
+  const basePricePaise = 4900
+  const photoPricePaise = customerPhotoIncluded === 'yes' ? 1000 : 0
+  const totalPricePaise = basePricePaise + photoPricePaise
+  if (totalPricePaise !== 4900 && totalPricePaise !== 5900) {
+    throw new StoreCheckoutPricingError('unapproved_price', 'This thumbnail price is not approved.')
+  }
+  const lines = [
+    { label: 'Standard gaming thumbnail', amountPaise: basePricePaise, included: false }
+  ]
+  if (photoPricePaise > 0) {
+    lines.push({ label: 'Customer photo upgrade', amountPaise: photoPricePaise, included: false })
+  }
+  return {
+    productId,
+    productSlug,
+    productName: product.name,
+    categoryId: product.categoryId,
+    packageId: packageOption.id,
+    packageName: packageOption.name,
+    countryCode: null,
+    configuration: {
+      packageId: packageOption.id,
+      packageName: packageOption.name,
+      ...normalizedConfiguration
+    },
+    selectedAddons: [],
+    deliverySpeed: 'standard',
+    quantity: 1,
+    unitPricePaise: totalPricePaise,
+    totalPricePaise,
+    pricingBreakdown: {
+      version: GAMING_PRICING_VERSION,
+      basePricePaise,
+      photoPricePaise,
+      languagePricePaise: 0,
+      lines,
+      subtotalPaise: totalPricePaise,
+      discountPaise: 0,
+      taxPaise: 0,
+      totalPaise: totalPricePaise
+    },
+    checkoutConfiguration: {
+      productId,
+      productSlug,
+      packageId: packageOption.id,
+      countryCode: null,
+      addOnIds: [],
+      configuration: normalizedConfiguration,
+      quantity: 1
+    }
   }
 }
 
@@ -493,8 +647,10 @@ export function priceStoreCheckoutItems(rawItems, { products = storeProducts } =
     taxPaise: 0,
     totalPaise: subtotalPaise,
     currency: 'INR',
-    pricingVersion: items.some((item) => item.categoryId === 'invitations')
-      ? `${STORE_PRICING_VERSION}+${INVITATION_PRICING_VERSION}`
-      : STORE_PRICING_VERSION
+    pricingVersion: [
+      STORE_PRICING_VERSION,
+      items.some((item) => item.categoryId === 'invitations') ? INVITATION_PRICING_VERSION : null,
+      items.some((item) => item.categoryId === 'gaming') ? GAMING_PRICING_VERSION : null
+    ].filter(Boolean).join('+')
   }
 }

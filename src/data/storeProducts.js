@@ -4,6 +4,7 @@ import { RESUME_INDUSTRIES, RESUME_JOB_ROLES, RESUME_EXPERIENCE_LEVELS, RESUME_P
 import { MARKETPLACE_CATEGORIES, createDraftMarketplaceProducts } from './marketplaceConfiguration.js'
 import { CAREER_PRICING, CAREER_SERVICE_IDS } from './careerServices.js'
 import { digitalInvitationProducts, INVITATION_OCCASIONS } from './digitalInvitations.js'
+import { ACTIVE_GAMING_PRODUCTS, DRAFT_GAMING_PRODUCTS } from './gamingAssets.js'
 
 export {
   formatStorePrice,
@@ -287,11 +288,11 @@ export const storeProducts = [
     status: PRODUCT_STATUS.ACTIVE,
     shortDescription: 'Resume support for freshers and experienced professionals across IT, Non-IT, Engineering, BPO, Healthcare and other industries.',
     description: 'Professional resume services support both freshers and experienced professionals, including students and internship applicants, diploma, graduate and postgraduate freshers, senior professionals, managers, executives, career changers and returners. Configure a target role across IT, Non-IT, Engineering, BPO, Healthcare and other industries. Country-specific formats and requirements vary. Employment, ATS scores or interview selection are not guaranteed.',
-    thumbnail: '/Images/store/career.webp',
+    thumbnail: '/Images/store/career/fresher-resume.webp',
     countryOptions: RESUME_MARKETS.map((market) => market.id),
     careerServiceType: 'resume',
     packages: resumePackages,
-    featured: false,
+    featured: true,
     tags: ['Fresher & Professional', 'IT & Non-IT', 'International Resumes'],
     searchTerms: [
       'Fresher Resume',
@@ -314,7 +315,7 @@ export const storeProducts = [
     status: PRODUCT_STATUS.ACTIVE,
     shortDescription: 'A complete career package with an ATS-friendly resume, cover letter, editable document and LinkedIn profile service.',
     description: 'A coordinated career package for freshers and professionals. Choose a target country and experience level, then select existing LinkedIn profile optimization or complete profile setup. Prices vary by market and experience band. Employment, ATS scores or interview selection are not guaranteed.',
-    thumbnail: '/Images/store/career.webp',
+    thumbnail: '/Images/store/career/complete-career-package.webp',
     countryOptions: RESUME_MARKETS.map((market) => market.id),
     packages: completeCareerPackages,
     featured: false,
@@ -334,7 +335,7 @@ export const storeProducts = [
     status: PRODUCT_STATUS.ACTIVE,
     shortDescription: 'Optimize an existing LinkedIn profile or request complete profile setup.',
     description: 'Select existing profile optimization or complete LinkedIn profile setup and a target job market. The profile URL field on this page is not saved to your browser. Optional requirements are saved with this cart item and securely associated with your order. Secure profile submission will be arranged separately before service delivery.',
-    thumbnail: '/Images/store/career.webp',
+    thumbnail: '/Images/store/career/linkedin-profile.webp',
     countryOptions: RESUME_MARKETS.map((market) => market.id),
     packages: linkedinPackages,
     featured: false,
@@ -354,7 +355,7 @@ export const storeProducts = [
     status: PRODUCT_STATUS.ACTIVE,
     shortDescription: 'Choose a resume review, update, template customization, role change or country conversion.',
     description: 'Select one of the fixed-price resume review and update services. Job role changes require the new target role. Country conversion requires both the current and target country. Optional supporting documents are uploaded securely after an order is created. Do not include passwords, one-time codes, or account credentials.',
-    thumbnail: '/Images/store/career.webp',
+    thumbnail: '/Images/store/career/resume-review-update.webp',
     countryOptions: RESUME_MARKETS.map((market) => market.id),
     packages: resumeUpdatePackages,
     featured: false,
@@ -364,6 +365,8 @@ export const storeProducts = [
     createdAt: ''
   },
   ...digitalInvitationProducts,
+  ...ACTIVE_GAMING_PRODUCTS,
+  ...DRAFT_GAMING_PRODUCTS,
   ...createDraftMarketplaceProducts()
 ]
 
@@ -377,8 +380,10 @@ export function getStoreProduct(slug, products = storeProducts) {
   return products.find(
     (product) =>
       product.slug === slug &&
-      product.status === PRODUCT_STATUS.ACTIVE &&
-      getPublishedPackages(product).length > 0
+      (
+        (product.status === PRODUCT_STATUS.ACTIVE && getPublishedPackages(product).length > 0) ||
+        (product.categoryId === 'gaming' && product.status === PRODUCT_STATUS.COMING_SOON)
+      )
   ) || null
 }
 
@@ -508,11 +513,16 @@ export function getStoreProducts({
   const query = search.trim().toLowerCase()
 
   const filtered = products.filter((product) => {
-    if (product.status !== PRODUCT_STATUS.ACTIVE) {
+    const isGamingComingSoon = product.categoryId === 'gaming' &&
+      product.status === PRODUCT_STATUS.COMING_SOON
+    if (
+      product.status !== PRODUCT_STATUS.ACTIVE &&
+      !isGamingComingSoon
+    ) {
       return false
     }
 
-    if (getPublishedPackages(product).length === 0) {
+    if (!isGamingComingSoon && getPublishedPackages(product).length === 0) {
       return false
     }
 
