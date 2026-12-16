@@ -48,5 +48,5 @@ test('all 46 invitation products have production cover artwork', async () => {
     const cover = await readFile(path)
     assert.ok(cover.byteLength > 5000, product.id)
   }
-  assert.equal(Object.keys(INVITATION_PRODUCT_COVER_IMAGES).length, 44)
+  assert.equal(Object.keys(INVITATION_PRODUCT_COVER_IMAGES).length, 46)
 })

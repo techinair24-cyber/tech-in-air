@@ -19,9 +19,9 @@ import { storeProducts } from './storeProducts.js'
 
 test('manual cover mapping covers all available product images without reusing a file', async () => {
   assert.equal(Object.keys(CAREER_PRODUCT_COVER_IMAGES).length, 4)
-  assert.equal(Object.keys(INVITATION_PRODUCT_COVER_IMAGES).length, 44)
-  assert.equal(Object.keys(GAMING_PRODUCT_COVER_IMAGES).length, 13)
-  assert.equal(Object.keys(STORE_PRODUCT_COVER_IMAGES).length, 61)
+  assert.equal(Object.keys(INVITATION_PRODUCT_COVER_IMAGES).length, 46)
+  assert.equal(Object.keys(GAMING_PRODUCT_COVER_IMAGES).length, 17)
+  assert.equal(Object.keys(STORE_PRODUCT_COVER_IMAGES).length, 67)
 
   const mappedProducts = [
     ...storeProducts.filter((product) => STORE_PRODUCT_COVER_IMAGES[product.id]),
@@ -50,14 +50,7 @@ test('manual cover mapping covers all available product images without reusing a
   }
 })
 
-test('products without a manually created cover keep their existing cover', () => {
-  const missingInvitationIds = ['invitation-dinner-party', 'invitation-achievement-celebration']
-  const missingGamingIds = [
-    'gaming-giveaway-poster',
-    'gaming-tournament-poster',
-    'gaming-social-media-poster',
-    'gaming-complete-branding-pack'
-  ]
+test('all invitation and Gaming products have manually created covers', () => {
   const missingInvitations = digitalInvitationProducts.filter(
     (product) => !STORE_PRODUCT_COVER_IMAGES[product.id]
   )
@@ -65,11 +58,7 @@ test('products without a manually created cover keep their existing cover', () =
     (product) => !STORE_PRODUCT_COVER_IMAGES[product.id]
   )
 
-  assert.deepEqual(missingInvitations.map((product) => product.id), missingInvitationIds)
-  assert.deepEqual(missingGamingProducts.map((product) => product.id), missingGamingIds)
-  for (const product of [...missingInvitations, ...missingGamingProducts]) {
-    assert.ok(product.thumbnail)
-    assert.equal(getStoreProductCover(product), product.thumbnail, product.id)
-  }
+  assert.deepEqual(missingInvitations, [])
+  assert.deepEqual(missingGamingProducts, [])
   assert.equal(getStoreProductCover({ id: 'unmapped-product' }), null)
 })

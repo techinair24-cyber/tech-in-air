@@ -46,8 +46,10 @@ export const INVITATION_PRODUCT_COVER_IMAGES = Object.freeze({
   'invitation-showroom-opening': '/Images/invitation-covers/shop-showroom-opening.webp',
   'invitation-family-reunion': '/Images/invitation-covers/family-reunion.webp',
   'invitation-get-together': '/Images/invitation-covers/get-together.webp',
+  'invitation-dinner-party': '/Images/invitation-covers/Elegant%20Dinner%20Party%20Invitation%20Design-1.webp',
   'invitation-surprise-party': '/Images/invitation-covers/surprise-party.webp',
   'invitation-memorial-remembrance': '/Images/invitation-covers/memorial-remembrance.webp',
+  'invitation-achievement-celebration': '/Images/invitation-covers/Achievement%20Celebration%20Invitation-2.webp',
   'invitation-general-event': '/Images/invitation-covers/general-event.webp',
   'invitation-fully-customized-invitation': '/Images/invitation-covers/fully-customized-invitation.webp'
 })
@@ -65,7 +67,11 @@ export const GAMING_PRODUCT_COVER_IMAGES = Object.freeze({
   'gaming-starting-soon-screen': '/Images/gaming-covers/Tech%20In%20Air%20Starting%20Soon%20Screen-4.webp',
   'gaming-be-right-back-screen': '/Images/gaming-covers/ChatGPT%20Image%20Dec%2016%2C%202026%2C%2002_54_20%20PM-5.webp',
   'gaming-stream-ending-screen': '/Images/gaming-covers/ChatGPT%20Image%20Dec%2016%2C%202026%2C%2002_54_24%20PM-6.webp',
-  'gaming-team-logo': '/Images/gaming-covers/Neon%20Blue%20Tech%20Gaming%20Badge-2.webp'
+  'gaming-team-logo': '/Images/gaming-covers/Neon%20Blue%20Tech%20Gaming%20Badge-2.webp',
+  'gaming-giveaway-poster': '/Images/gaming-covers/Tech%20in%20Air%20Gaming%20Giveaway-3.webp',
+  'gaming-tournament-poster': '/Images/gaming-covers/Tech%20in%20Air%20Gaming%20Tournament%20Poster-4.webp',
+  'gaming-social-media-poster': '/Images/gaming-covers/Neon%20Gaming%20Social%20Media%20Poster-5.webp',
+  'gaming-complete-branding-pack': '/Images/gaming-covers/Neon%20Gaming%20Branding%20Pack-6.webp'
 })
 
 export const STORE_PRODUCT_COVER_IMAGES = Object.freeze({
