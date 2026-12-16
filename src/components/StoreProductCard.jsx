@@ -17,6 +17,7 @@ import {
   PRODUCT_TYPES,
   PRODUCT_TYPE_LABELS
 } from '../data/storeProducts'
+import { getStoreProductCover } from '../data/storeProductImages'
 import {
   formatStorePaise,
   getPriceBreakdown
@@ -40,13 +41,8 @@ export default function StoreProductCard({
 
   const TypeIcon = isDigital ? Download : ShoppingBag
 
-  const image =
-    product.thumbnail ||
-    product.image ||
-    category?.image ||
-    ''
-  const isCategoryFallbackImage =
-    !product.thumbnail && !product.image && Boolean(category?.image)
+  const coverImage = getStoreProductCover(product)
+  const image = coverImage || category?.image || ''
 
   const startingPackage =
     getProductStartingPackage(product, countryCode)
@@ -92,12 +88,10 @@ export default function StoreProductCard({
             alt={product.name}
             loading="lazy"
             decoding="async"
+            width={1200}
+            height={900}
             onError={() => setFailedImage(image)}
-            className={`h-full w-full ${
-              isCategoryFallbackImage
-                ? 'object-contain'
-                : 'object-cover transition-transform duration-700 ease-out group-hover:scale-[1.035]'
-            }`}
+            className="h-full w-full object-contain object-center"
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-blue-500/50">

@@ -4,6 +4,7 @@ import { Heart, MessageCircle, ShoppingCart } from 'lucide-react'
 
 import { useStore } from '../../context/StoreContext'
 import StoreCustomerInputs from './StoreCustomerInputs'
+import { getStoreProductCover } from '../../data/storeProductImages'
 import {
   getPublishedPackages,
   isPackagePurchasable,
@@ -298,9 +299,13 @@ export default function CareerProductConfigurator({ product }) {
       <aside className="space-y-5 lg:sticky lg:top-28">
         <div className="overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--card)]">
           <img
-            src={product.thumbnail}
+            src={getStoreProductCover(product)}
             alt=""
-            className="aspect-[16/10] w-full object-contain p-8"
+            loading="lazy"
+            decoding="async"
+            width={1200}
+            height={900}
+            className="aspect-[4/3] w-full object-contain"
           />
         </div>
         <section className="rounded-3xl border border-[var(--border)] bg-[var(--card)] p-6">

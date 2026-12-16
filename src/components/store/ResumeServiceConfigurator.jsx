@@ -29,6 +29,7 @@ import {
   getIndustriesForSector,
   getRolesForIndustry
 } from '../../data/resumeConfiguration'
+import { getStoreProductCover } from '../../data/storeProductImages'
 import { formatStorePaise, getPriceBreakdown } from '../../lib/storePricing'
 import {
   CAREER_ADD_ONS,
@@ -142,7 +143,7 @@ export default function ResumeServiceConfigurator({
     levels: availableExperienceLevels.filter((level) => level.groupId === groupId)
   }))
   const images = [...new Set([
-    product.thumbnail,
+    getStoreProductCover(product),
     product.image,
     ...(Array.isArray(product.images) ? product.images : [])
   ].filter(Boolean))]
@@ -251,13 +252,17 @@ export default function ResumeServiceConfigurator({
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] lg:gap-8">
         <aside className="space-y-5 lg:sticky lg:top-28">
           <div className="overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--card)] shadow-sm">
-            <div className="relative flex aspect-[16/10] items-center justify-center overflow-hidden bg-[var(--surface)]">
+            <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden bg-[var(--surface)]">
               {currentImage && !failedImages.includes(currentImage) ? (
                 <img
                   src={currentImage}
                   alt={product.name}
+                  loading="lazy"
+                  decoding="async"
+                  width={1200}
+                  height={900}
                   onError={() => setFailedImages((previous) => [...previous, currentImage])}
-                  className="h-full w-full object-contain p-2"
+                  className="h-full w-full object-contain object-center"
                 />
               ) : (
                 <ImageOff size={48} className="text-blue-500/45" />
@@ -279,7 +284,7 @@ export default function ResumeServiceConfigurator({
                       selectedImage === index ? 'border-blue-500' : 'border-[var(--border)]'
                     }`}
                   >
-                    <img src={image} alt="" className="h-full w-full object-contain" />
+                    <img src={image} alt="" loading="lazy" decoding="async" className="h-full w-full object-contain" />
                   </button>
                 ))}
               </div>

@@ -3,6 +3,7 @@ import {
   INVITATION_SAMPLE_VARIANTS,
   INVITATION_VIDEO_SAMPLE_VARIANTS
 } from '../lib/invitationArtwork.js'
+import { getStoreProductCover } from './storeProductImages.js'
 
 export const INVITATION_OCCASIONS = [
   { id: 'wedding', name: 'Wedding and engagement' },
@@ -220,9 +221,10 @@ export const digitalInvitationProducts = productRows.map(
       usageLicense: 'Personal event use; no physical card is printed or shipped.',
       createdAt: '2026-12-16T00:00:00.000Z'
     }
-    product.thumbnail = format === 'animated'
+    const existingThumbnail = format === 'animated'
       ? '/invitation-covers/digital-animated-video-invitation.webp'
       : `/invitation-covers/${slug}.webp`
+    product.thumbnail = getStoreProductCover(product) || existingThumbnail
     const sampleVariants = format === 'animated'
       ? INVITATION_VIDEO_SAMPLE_VARIANTS
       : INVITATION_SAMPLE_VARIANTS

@@ -27,6 +27,7 @@ import {
   STORE_TAX_ENABLED,
   STORE_TAX_RATE
 } from '../lib/storePricing'
+import { getStoreProductCover } from '../data/storeProductImages'
 import {
   RESUME_EMPLOYMENT_SECTORS,
   RESUME_INDUSTRIES,
@@ -91,10 +92,7 @@ function CartItem({ product }) {
     resumeConfiguration
   )
 
-  const image =
-    product.thumbnail ||
-    product.image ||
-    category?.image
+  const image = getStoreProductCover(product) || category?.image
 
   const productUrl =
     `/store/product/${encodeURIComponent(product.slug)}`
@@ -145,7 +143,7 @@ function CartItem({ product }) {
         {/* Product image */}
         <Link
           to={productUrl}
-          className="relative flex aspect-video w-full shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[var(--surface)] sm:h-28 sm:w-36"
+          className="relative flex aspect-[4/3] w-full shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[var(--surface)] sm:w-36"
         >
           <Package
             size={32}
@@ -157,10 +155,13 @@ function CartItem({ product }) {
               src={image}
               alt={product.name}
               loading="lazy"
+              decoding="async"
+              width={1200}
+              height={900}
               onError={(event) => {
                 event.currentTarget.style.display = 'none'
               }}
-              className="relative h-full w-full object-cover"
+              className="relative h-full w-full object-contain object-center"
             />
           )}
         </Link>

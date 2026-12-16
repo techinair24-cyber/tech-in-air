@@ -13,6 +13,7 @@ import ApprovedReviews from '../ApprovedReviews'
 import StoreProductCard from '../StoreProductCard'
 import { useStore } from '../../context/StoreContext'
 import { getStoreProducts } from '../../data/storeProducts'
+import { getStoreProductCover } from '../../data/storeProductImages'
 import {
   getInvitationPriceBreakdown,
   getInvitationStyles,
@@ -453,6 +454,18 @@ export default function DigitalInvitationProductDetails({ product }) {
             <button type="button" onClick={saveToWishlist} aria-pressed={inWishlist} className="shrink-0 rounded-xl border border-[var(--border)] px-3 py-2 text-xs font-semibold hover:border-blue-500/50">
               {inWishlist ? 'Saved' : 'Save'}
             </button>
+          </div>
+
+          <div className="mt-5 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
+            <img
+              src={getStoreProductCover(product)}
+              alt={`${product.name} promotional cover`}
+              loading="lazy"
+              decoding="async"
+              width={1200}
+              height={900}
+              className="aspect-[4/3] w-full object-contain object-center"
+            />
           </div>
 
           <div className="mt-5 rounded-xl border border-amber-500/30 bg-amber-500/[0.06] p-4 text-sm leading-6">

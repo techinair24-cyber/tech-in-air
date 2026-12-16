@@ -31,6 +31,7 @@ import {
 } from '../lib/storeCustomerDocuments.mjs'
 import { priceStoreCheckoutItems } from '../lib/storeCheckoutPricing.mjs'
 import { createStoreCartEntry, getStoreEntryKey } from '../lib/storeCartEntries'
+import { getStoreProductCover } from '../data/storeProductImages'
 import {
   INVITATION_DIGITAL_NOTICE,
   INVITATION_LANGUAGES,
@@ -242,13 +243,16 @@ function CheckoutOrderLine({ product, pricingItem }) {
   return (
     <article className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5">
       <div className="flex items-start gap-3">
-        <div className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--card)] text-blue-500">
-          {(product.thumbnail || product.image) && !imageFailed ? (
+        <div className="grid aspect-[4/3] w-20 shrink-0 place-items-center overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--card)] text-blue-500">
+          {getStoreProductCover(product) && !imageFailed ? (
             <img
-              src={product.thumbnail || product.image}
+              src={getStoreProductCover(product)}
               alt=""
-              className="h-full w-full object-cover"
+              className="h-full w-full object-contain object-center"
               loading="lazy"
+              decoding="async"
+              width={600}
+              height={450}
               onError={() => setImageFailed(true)}
             />
           ) : (

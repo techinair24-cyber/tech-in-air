@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Heart, MessageCircle, ShoppingCart } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { getStoreProductCover } from '../../data/storeProductImages'
 
 function optionLabel(option) {
   return String(option).replace(/\b\w/g, (character) => character.toUpperCase())
@@ -40,11 +41,15 @@ export default function GenericMarketplaceConfigurator({
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)]">
       <aside className="overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--card)]">
-        {product.thumbnail ? (
+        {getStoreProductCover(product) ? (
           <img
-            src={product.thumbnail}
+            src={getStoreProductCover(product)}
             alt={product.name}
-            className="aspect-[16/10] h-full w-full object-cover"
+            loading="lazy"
+            decoding="async"
+            width={1200}
+            height={900}
+            className="aspect-[4/3] h-full w-full object-contain object-center"
           />
         ) : (
           <div className="grid aspect-[16/10] place-items-center bg-[var(--surface)] text-sm text-[var(--muted)]">

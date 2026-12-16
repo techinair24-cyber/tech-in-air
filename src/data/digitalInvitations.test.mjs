@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { digitalInvitationProducts } from './digitalInvitations.js'
+import { INVITATION_PRODUCT_COVER_IMAGES } from './storeProductImages.js'
 
 test('all 45 static invitation products have ten distinct fictional occasion previews', async () => {
   const staticProducts = digitalInvitationProducts.filter((product) => product.invitationFormat === 'static')
@@ -42,9 +43,10 @@ test('animated invitation has ten actual playable MP4 sample assets', async () =
 test('all 46 invitation products have production cover artwork', async () => {
   for (const product of digitalInvitationProducts) {
     assert.equal(typeof product.thumbnail, 'string')
-    assert.match(product.thumbnail, /^\/invitation-covers\/.+\.webp$/, product.id)
+    assert.match(product.thumbnail, /^\/(?:Images\/invitation-covers\/.+|invitation-covers\/.+)\.webp$/, product.id)
     const path = new URL(`../../Public${product.thumbnail}`, import.meta.url)
     const cover = await readFile(path)
     assert.ok(cover.byteLength > 5000, product.id)
   }
+  assert.equal(Object.keys(INVITATION_PRODUCT_COVER_IMAGES).length, 44)
 })

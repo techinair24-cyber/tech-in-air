@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { ImageOff, ShoppingCart, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useStore } from '../../context/StoreContext'
 import { GAMING_STYLES, GAMING_SAMPLES, GAMING_OUTPUT_DIMENSIONS } from '../../data/gamingAssets'
+import { getStoreProductCover } from '../../data/storeProductImages'
 import { createGamingSampleDataUrl } from '../../lib/gamingArtwork'
 import { formatStorePaise } from '../../lib/storePricing'
 import {
@@ -129,6 +130,18 @@ export default function GamingAssetConfigurator({ product }) {
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(320px,.85fr)]">
       <section className="space-y-5">
+        <div className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
+          <img
+            src={getStoreProductCover(product)}
+            alt={`${product.name} promotional cover`}
+            loading="lazy"
+            decoding="async"
+            width={1200}
+            height={900}
+            className="aspect-[4/3] w-full object-contain object-center"
+          />
+        </div>
+
         <div className="overflow-hidden rounded-3xl border border-[var(--border)] bg-slate-950">
           {selectedSample ? (
             <img

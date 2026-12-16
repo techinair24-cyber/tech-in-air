@@ -1,3 +1,5 @@
+import { getStoreProductCover } from './storeProductImages.js'
+
 export const GAMING_STYLES = [
   { id: 'battle-royale', name: 'Battle Royale' },
   { id: 'open-world', name: 'Open World' },
@@ -171,7 +173,10 @@ export const ACTIVE_GAMING_PRODUCTS = [
     outputDimension: GAMING_OUTPUT_DIMENSIONS.shorts.id,
     packages: [gamingPackage('shorts-reels-thumbnail-standard', 'Shorts & Reels Gaming Thumbnail', 49, { photoAllowed: true })]
   }
-]
+].map((product) => ({
+  ...product,
+  thumbnail: getStoreProductCover(product)
+}))
 
 export const DRAFT_GAMING_PRODUCTS = [
   ['gaming-channel-logo', 'Gaming Channel Logo', 'gaming/covers/gaming-channel-logo.webp'],
@@ -199,7 +204,10 @@ export const DRAFT_GAMING_PRODUCTS = [
   basePrice: null,
   shortDescription: 'Coming Soon — pricing is awaiting approval.',
   description: 'Proposed Gaming Asset product. It is not available for purchase until approved pricing and delivery scope are confirmed.',
-  thumbnail: `/Images/${thumbnail}`,
+  thumbnail: getStoreProductCover({
+    id,
+    thumbnail: `/Images/${thumbnail}`
+  }),
   featured: false,
   tags: ['Coming Soon'],
   searchTerms: [name, 'Gaming'],

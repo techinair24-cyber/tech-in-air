@@ -28,6 +28,7 @@ import {
   formatStorePaise,
   getPriceBreakdown
 } from '../lib/storePricing'
+import { getStoreProductCover } from '../data/storeProductImages'
 import {
   RESUME_EMPLOYMENT_SECTORS,
   RESUME_INDUSTRIES,
@@ -81,10 +82,7 @@ function WishlistItem({ product }) {
     resumeConfiguration
   )
 
-  const image =
-    product.thumbnail ||
-    product.image ||
-    category?.image
+  const image = getStoreProductCover(product) || category?.image
 
   const productUrl = (() => {
     const path = `/store/product/${encodeURIComponent(product.slug)}`
@@ -136,7 +134,7 @@ function WishlistItem({ product }) {
 
         <Link
           to={productUrl}
-          className="flex aspect-video items-center justify-center overflow-hidden bg-[var(--surface)]"
+          className="flex aspect-[4/3] items-center justify-center overflow-hidden bg-[var(--surface)]"
         >
           {image && !imageFailed ? (
             <img
@@ -144,8 +142,10 @@ function WishlistItem({ product }) {
               alt={product.name}
               loading="lazy"
               decoding="async"
+              width={1200}
+              height={900}
               onError={() => setImageFailed(true)}
-              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.035]"
+              className="h-full w-full object-contain object-center"
             />
           ) : (
             <Package

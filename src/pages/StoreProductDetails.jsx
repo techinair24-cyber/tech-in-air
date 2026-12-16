@@ -24,6 +24,10 @@ import StoreCustomerInputs from '../components/store/StoreCustomerInputs'
 import DigitalInvitationProductDetails from '../components/store/DigitalInvitationProductDetails'
 import GamingAssetConfigurator from '../components/store/GamingAssetConfigurator'
 import ApprovedReviews from '../components/ApprovedReviews'
+import {
+  getStoreProductCover,
+  getStoreProductCoverAlternates
+} from '../data/storeProductImages'
 
 import {
   storeProducts,
@@ -340,8 +344,9 @@ function ProductDetails({ product, products }) {
     product.type === PRODUCT_TYPES.DIGITAL
 
   const images = [...new Set([
-    product.thumbnail,
+    getStoreProductCover(product),
     product.image,
+    ...getStoreProductCoverAlternates(product),
     ...(Array.isArray(product.images) ? product.images : []),
     category?.image
   ].filter(Boolean))]
@@ -533,6 +538,10 @@ function ProductDetails({ product, products }) {
               <img
                 src={currentImage}
                 alt={product.name}
+                loading="lazy"
+                decoding="async"
+                width={1200}
+                height={900}
                 onError={() =>
                   setFailedImages((previous) => [
                     ...previous,
@@ -582,13 +591,16 @@ function ProductDetails({ product, products }) {
                       src={image}
                       alt=""
                       loading="lazy"
+                      decoding="async"
+                      width={240}
+                      height={180}
                       onError={() =>
                         setFailedImages((previous) => [
                           ...previous,
                           image
                         ])
                       }
-                      className="h-full w-full object-cover"
+                      className="h-full w-full object-contain object-center"
                     />
                   )}
                 </button>
