@@ -25,6 +25,7 @@ import { buildTechieContext } from './data/chatbotContext'
 import OpeningAnimation from './components/OpeningAnimation'
 import PublicAnnouncementBanner from './components/PublicAnnouncementBanner'
 import PublicOfferBanner from './components/PublicOfferBanner'
+import WishlistHeartBurst from './components/WishlistHeartBurst'
 import PublishedPage from './pages/PublishedPage'
 import StorePage from './pages/Store'
 import StoreProductDetails from './pages/StoreProductDetails'
@@ -82,6 +83,7 @@ export default function App() {
     <div className={`public-site min-h-screen bg-[var(--bg)] text-[var(--foreground)] transition-colors duration-200${CHRISTMAS_EDITION_ENABLED ? ' christmas-edition-active' : ''}`}>
       <ChristmasEdition />
       <OpeningAnimation />
+      <WishlistHeartBurst />
       <SeoMetadata />
       <Navbar />
 

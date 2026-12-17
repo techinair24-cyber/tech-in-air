@@ -17,6 +17,16 @@ export const INVITATION_OCCASIONS = [
 
 export const INVITATION_DIGITAL_NOTICE = 'Digital Product Only. This is a personalized digital invitation. No physical invitation card will be printed or shipped. There is no physical shipping or courier delivery. Completed files are delivered electronically for WhatsApp, email and social media sharing.'
 
+// Placeholder mapping for future manually uploaded, commercially safe invitation templates.
+// It intentionally contains no generated or copyrighted template artwork.
+export const INVITATION_TEMPLATE_MAPPING = Object.freeze(
+  INVITATION_OCCASIONS.map((occasion) => ({
+    occasionId: occasion.id,
+    occasionName: occasion.name,
+    templates: []
+  }))
+)
+
 export const INVITATION_LANGUAGES = [
   { id: 'english', name: 'English', additionalPaise: 0 },
   { id: 'kannada', name: 'Kannada', additionalPaise: 1900 },

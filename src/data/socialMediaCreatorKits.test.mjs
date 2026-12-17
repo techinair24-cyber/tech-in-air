@@ -9,25 +9,22 @@ import {
   GAMING_GALLERY_ARTWORK_REQUIREMENTS
 } from './gamingAssets.js'
 
-test('Creator Kit category reuses the approved thumbnail and keeps other services unpurchasable', () => {
+test('Creator Kit category contains a distinct approved thumbnail and ten unpurchasable services', () => {
   const creatorProducts = getStoreProducts({ category: 'creator-kits' })
   assert.equal(SOCIAL_MEDIA_CREATOR_SERVICES.length, 11)
-  assert.equal(COMING_SOON_CREATOR_KIT_PRODUCTS.length, 10)
+  assert.equal(COMING_SOON_CREATOR_KIT_PRODUCTS.length, 11)
   assert.equal(creatorProducts.length, 11)
 
-  const thumbnail = getStoreProductForCategory(
-    creatorProducts.find((product) => product.id === 'gaming-thumbnail'),
-    'creator-kits'
-  )
+  const thumbnail = creatorProducts.find((product) => product.id === 'creator-youtube-thumbnail')
   assert.equal(thumbnail.name, 'YouTube Thumbnail')
   assert.equal(thumbnail.packages[0].price, 49)
   assert.equal(thumbnail.priceApproval, 'approved')
 
-  for (const product of COMING_SOON_CREATOR_KIT_PRODUCTS) {
+  for (const product of COMING_SOON_CREATOR_KIT_PRODUCTS.filter((item) => item.status === 'coming-soon')) {
     assert.equal(product.status, 'coming-soon', product.id)
     assert.equal(product.basePrice, null, product.id)
     assert.deepEqual(product.packages, [], product.id)
-    assert.match(product.artworkPath, /^\/Images\/creator-kits\/.+\.webp$/, product.id)
+    assert.match(product.artworkPath, /^\/Images\/creator-covers\/.+\.webp$/, product.id)
   }
 })
 

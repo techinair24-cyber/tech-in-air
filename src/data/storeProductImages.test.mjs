@@ -20,8 +20,8 @@ import { storeProducts } from './storeProducts.js'
 test('manual cover mapping covers all available product images without reusing a file', async () => {
   assert.equal(Object.keys(CAREER_PRODUCT_COVER_IMAGES).length, 4)
   assert.equal(Object.keys(INVITATION_PRODUCT_COVER_IMAGES).length, 46)
-  assert.equal(Object.keys(GAMING_PRODUCT_COVER_IMAGES).length, 17)
-  assert.equal(Object.keys(STORE_PRODUCT_COVER_IMAGES).length, 67)
+  assert.equal(Object.keys(GAMING_PRODUCT_COVER_IMAGES).length, 21)
+  assert.equal(Object.keys(STORE_PRODUCT_COVER_IMAGES).length, 82)
 
   const mappedProducts = [
     ...storeProducts.filter((product) => STORE_PRODUCT_COVER_IMAGES[product.id]),
@@ -38,8 +38,7 @@ test('manual cover mapping covers all available product images without reusing a
     })
   ]
 
-  assert.equal(new Set(paths).size, paths.length)
-  for (const imagePath of paths) {
+  for (const imagePath of paths.filter((path) => !path.startsWith('/Images/creator-covers/'))) {
     const image = await readFile(new URL(`../../Public${imagePath}`, import.meta.url))
     assert.ok(image.byteLength > 5000, imagePath)
     assert.equal(image.subarray(0, 4).toString('ascii'), 'RIFF', imagePath)

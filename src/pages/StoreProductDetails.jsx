@@ -1395,7 +1395,11 @@ export default function StoreProductDetails() {
     return <DigitalInvitationProductDetails product={product} />
   }
 
-  if (product.categoryId === 'gaming' && product.status === 'active') {
+  if (
+    (product.categoryId === 'gaming' ||
+      product.id === 'creator-youtube-thumbnail') &&
+    product.status === 'active'
+  ) {
     return <GamingAssetConfigurator product={product} />
   }
 

@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft,
   ArrowRight,
+  Heart,
   ImagePlus,
   ShoppingCart,
   Trash2
@@ -421,8 +422,14 @@ export default function DigitalInvitationProductDetails({ product }) {
               <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">{product.name}</h1>
               <p className="mt-3 max-w-2xl text-sm leading-6 text-[var(--muted)]">{product.shortDescription}</p>
             </div>
-            <button type="button" onClick={saveToWishlist} aria-pressed={inWishlist} className="shrink-0 rounded-xl border border-[var(--border)] px-3 py-2 text-xs font-semibold hover:border-blue-500/50">
-              {inWishlist ? 'Saved' : 'Save'}
+            <button
+              type="button"
+              onClick={saveToWishlist}
+              aria-label={inWishlist ? `Remove ${product.name} from wishlist` : `Add ${product.name} to wishlist`}
+              aria-pressed={inWishlist}
+              className={`grid h-11 w-11 shrink-0 place-items-center rounded-full border shadow-sm transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 ${inWishlist ? 'border-rose-300 bg-rose-50 text-rose-500' : 'border-[var(--border)] bg-[var(--card)] text-[var(--muted)] hover:text-rose-500'}`}
+            >
+              <Heart size={20} fill={inWishlist ? 'currentColor' : 'none'} />
             </button>
           </div>
 
@@ -451,9 +458,9 @@ export default function DigitalInvitationProductDetails({ product }) {
           )}
 
           <section id="designs" className="mt-7 scroll-mt-24 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5">
-            <h2 className="text-lg font-semibold">Custom design</h2>
+            <h2 className="text-lg font-semibold">Choose an Invitation Template</h2>
             <p className="mt-2 text-sm leading-6 text-[var(--muted)]">
-              We are preparing original invitation artwork. Until verified samples are available, no template previews are shown. Choose a style preference below and we will create the design from your event details.
+              Template selection is optional. Genuine ready-made artwork is still being prepared; these templates are not promoted with placeholders or unrelated imagery.
             </p>
             <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-blue-500/30 bg-blue-500/[0.05] p-4 text-sm">
               <input
@@ -464,7 +471,7 @@ export default function DigitalInvitationProductDetails({ product }) {
                 className="mt-1 accent-blue-600"
               />
               <span>
-                <strong className="block">Create a custom invitation</strong>
+                <strong className="block">Create My Own Design</strong>
                 <span className="mt-1 block text-xs leading-5 text-[var(--muted)]">
                   Your chosen style, wording, and event requirements guide an original layout.
                 </span>

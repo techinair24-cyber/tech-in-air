@@ -258,8 +258,8 @@ test('rejects invalid Gaming Asset dimensions and product identifiers', () => {
     }
   })], 'invalid_configuration')
   expectPricingError([basicGaming({
-    productId: 'gaming-channel-logo',
-    productSlug: 'gaming-channel-logo'
+    productId: 'gaming-logos',
+    productSlug: 'gaming-logos'
   })], 'unapproved_price')
   expectPricingError([basicGaming({
     configuration: {

@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { ShoppingCart } from 'lucide-react'
-import { useSearchParams } from 'react-router-dom'
 import { useStore } from '../../context/StoreContext'
 import {
   GAMING_STYLES,
@@ -15,13 +14,14 @@ import {
 } from '../../lib/storeCustomerDocuments.mjs'
 
 export default function GamingAssetConfigurator({ product }) {
-  const [searchParams] = useSearchParams()
   const { addToCart } = useStore()
   const [styleId, setStyleId] = useState(GAMING_STYLES[0].id)
   const [customerPhoto, setCustomerPhoto] = useState(product.gamingType === 'thumbnail-photo')
   const [channelName, setChannelName] = useState('')
   const [gameName, setGameName] = useState('')
-  const [contentCategory, setContentCategory] = useState('Gaming')
+  const [contentCategory, setContentCategory] = useState(() =>
+    product.id === 'creator-youtube-thumbnail' ? 'Vlog and Lifestyle' : 'Gaming'
+  )
   const [platform, setPlatform] = useState('YouTube')
   const [videoTitle, setVideoTitle] = useState('')
   const [thumbnailText, setThumbnailText] = useState('')
@@ -33,8 +33,14 @@ export default function GamingAssetConfigurator({ product }) {
   const [documentFiles, setDocumentFiles] = useState(() => new Map())
   const [uploadError, setUploadError] = useState('')
   const [feedback, setFeedback] = useState(null)
-  const isSharedThumbnail = product.id === 'gaming-thumbnail'
-  const isCreatorKit = isSharedThumbnail && searchParams.get('category') === 'creator-kits'
+  const isCreatorKit = product.id === 'creator-youtube-thumbnail'
+  const isSharedThumbnail = product.id === 'gaming-thumbnail' || isCreatorKit
+  const generalCreatorCategories = [
+    'Vlog and Lifestyle', 'Technology', 'Education', 'Music',
+    'Comedy and Funny Videos', 'Drawing and Art', 'Cooking and Food',
+    'Travel', 'Beauty and Fashion', 'Fitness', 'Business',
+    'News and Commentary', 'Podcast', 'Entertainment', 'Other'
+  ]
   const customerPhotoDocument = customerDocuments.find((document) => document.role === 'customer-photo')
   const referenceImageDocument = customerDocuments.find((document) => document.role === 'reference-image')
 
@@ -96,8 +102,8 @@ export default function GamingAssetConfigurator({ product }) {
   }
 
   function addGamingToCart() {
-    if (!channelName.trim() || (contentCategory === 'Gaming' && !gameName.trim())) {
-      setFeedback({ success: false, message: 'Enter your channel or business name and the required game details.' })
+    if (!channelName.trim() || (!isCreatorKit && contentCategory === 'Gaming' && !gameName.trim())) {
+      setFeedback({ success: false, message: 'Enter your channel name and the required game details.' })
       return
     }
     if (customerPhoto && !customerDocuments.some((document) => document.role === 'customer-photo')) {
@@ -148,14 +154,8 @@ export default function GamingAssetConfigurator({ product }) {
           />
         </div>
 
-        <div>
-          <label className="text-sm font-semibold" htmlFor="gaming-style-filter">Design style</label>
-          <select id="gaming-style-filter" value={styleId} onChange={(event) => changeStyle(event.target.value)} className="mt-2 h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3">
-            {GAMING_STYLES.map((style) => <option key={style.id} value={style.id}>{style.name}</option>)}
-          </select>
-        </div>
         <p className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 text-sm leading-6 text-[var(--muted)]">
-          Original gaming artwork samples are being prepared. No procedural shape placeholders are shown. Choose a style above and describe the scene; private reference-image upload remains available below.
+          Describe the exact scene, subject and text you need. This service has no compulsory gaming style gallery.
         </p>
       </section>
 
@@ -177,7 +177,7 @@ export default function GamingAssetConfigurator({ product }) {
           {isSharedThumbnail && (
             <label className="text-sm font-medium">Content category
               <select value={contentCategory} onChange={(event) => setContentCategory(event.target.value)} className="mt-2 h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3">
-                {SHARED_THUMBNAIL_CONTENT_CATEGORIES.map((category) => <option key={category}>{category}</option>)}
+                {(isCreatorKit ? generalCreatorCategories : SHARED_THUMBNAIL_CONTENT_CATEGORIES).map((category) => <option key={category}>{category}</option>)}
               </select>
             </label>
           )}
@@ -187,7 +187,7 @@ export default function GamingAssetConfigurator({ product }) {
           <label className="text-sm font-medium">Video title<input value={videoTitle} onChange={(event) => setVideoTitle(event.target.value)} maxLength={120} className="mt-2 h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3" /></label>
           <label className="text-sm font-medium">Thumbnail text<input value={thumbnailText} onChange={(event) => setThumbnailText(event.target.value)} maxLength={60} className="mt-2 h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3" /></label>
           <label className="text-sm font-medium">Preferred colors<input value={preferredColors} onChange={(event) => setPreferredColors(event.target.value)} maxLength={120} className="mt-2 h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3" /></label>
-          <label className="text-sm font-medium">Character or scene requirements<textarea rows={3} value={characterOrScene} onChange={(event) => setCharacterOrScene(event.target.value)} maxLength={1500} className="mt-2 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-3" /></label>
+          <label className="text-sm font-medium">{isCreatorKit ? 'Design requirements' : 'Character or scene requirements'}<textarea rows={3} value={characterOrScene} onChange={(event) => setCharacterOrScene(event.target.value)} maxLength={1500} className="mt-2 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-3" /></label>
           <label className="text-sm font-medium">Additional instructions<textarea rows={3} value={additionalInstructions} onChange={(event) => setAdditionalInstructions(event.target.value)} maxLength={3000} className="mt-2 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-3" /></label>
           <label className="text-sm font-medium">Additional requirements<textarea rows={3} value={customerRequirements} onChange={(event) => setCustomerRequirements(event.target.value)} maxLength={5000} className="mt-2 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-3" /></label>
           {customerPhoto && (

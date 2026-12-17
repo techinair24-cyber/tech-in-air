@@ -835,6 +835,12 @@ export function StoreProvider({ children }) {
       configuration
     )
 
+    if (result.success && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('tech-in-air:wishlist-heart', {
+        detail: { label: 'Added to Wishlist' }
+      }))
+    }
+
     return {
       ...result,
       saved: result.success

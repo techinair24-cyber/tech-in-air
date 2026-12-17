@@ -72,12 +72,29 @@ export const GAMING_PRODUCT_COVER_IMAGES = Object.freeze({
   'gaming-tournament-poster': '/Images/gaming-covers/Tech%20in%20Air%20Gaming%20Tournament%20Poster-4.webp',
   'gaming-social-media-poster': '/Images/gaming-covers/Neon%20Gaming%20Social%20Media%20Poster-5.webp',
   'gaming-complete-branding-pack': '/Images/gaming-covers/Neon%20Gaming%20Branding%20Pack-6.webp'
+  ,
+  'gaming-shorts-reels-thumbnail': '/Images/gaming-covers/Neon%20Gaming%20Shorts%20%26%20Reels%20Banner-5.webp',
+  'gaming-logos': '/Images/gaming-covers/Neon%20Gaming%20Channel%20Logo%20Service-6.webp',
+  'gaming-channel-banner': '/Images/gaming-covers/Neon%20Gaming%20Banner%20Showcase-1.webp',
+  'gaming-live-stream-graphics': '/Images/gaming-covers/Neon%20Tech%20In%20Air%20Stream%20Overlay-3.webp',
+  'gaming-posters': '/Images/gaming-covers/Tech%20in%20Air%20Gaming%20Tournament%20Poster-4.webp'
 })
 
 export const STORE_PRODUCT_COVER_IMAGES = Object.freeze({
   ...CAREER_PRODUCT_COVER_IMAGES,
   ...INVITATION_PRODUCT_COVER_IMAGES,
-  ...GAMING_PRODUCT_COVER_IMAGES
+  ...GAMING_PRODUCT_COVER_IMAGES,
+  'creator-youtube-thumbnail': '/Images/creator-covers/youtube-thumbnail.webp',
+  'creator-instagram-reel-cover': '/Images/creator-covers/instagram-reel-cover.webp',
+  'creator-instagram-post-design': '/Images/creator-covers/instagram-post-design.webp',
+  'creator-youtube-channel-banner': '/Images/creator-covers/youtube-channel-banner.webp',
+  'creator-social-media-profile-logo': '/Images/creator-covers/social-media-profile-logo.webp',
+  'creator-promotional-poster': '/Images/creator-covers/promotional-poster.webp',
+  'creator-business-advertisement-poster': '/Images/creator-covers/business-advertisement-poster.webp',
+  'creator-youtube-community-post': '/Images/creator-covers/youtube-community-post.webp',
+  'creator-instagram-story-design': '/Images/creator-covers/instagram-story-design.webp',
+  'creator-festival-social-media-poster': '/Images/creator-covers/festival-social-media-poster.webp',
+  'creator-complete-branding-kit': '/Images/creator-covers/complete-creator-branding-kit.webp'
 })
 
 export const STORE_PRODUCT_COVER_ALTERNATES = Object.freeze({

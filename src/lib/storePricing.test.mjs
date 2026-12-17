@@ -276,8 +276,8 @@ test('keeps proposed marketplace families draft and exposes category configurati
   )
 })
 
-test('exposes one shared thumbnail plus ten non-purchasable Creator Kit services', () => {
-  const sharedThumbnail = storeProducts.find((product) => product.id === 'gaming-thumbnail')
+test('exposes one distinct thumbnail plus ten non-purchasable Creator Kit services', () => {
+  const creatorThumbnail = storeProducts.find((product) => product.id === 'creator-youtube-thumbnail')
   const creatorProducts = storeProducts.filter((product) =>
     product.categoryId === 'creator-kits' &&
     product.status === PRODUCT_STATUS.COMING_SOON
@@ -287,21 +287,21 @@ test('exposes one shared thumbnail plus ten non-purchasable Creator Kit services
     product.status === PRODUCT_STATUS.DRAFT
   )
   const creatorListings = getStoreProducts({ category: 'creator-kits' })
-  const sharedListing = creatorListings.find((product) => product.id === sharedThumbnail.id)
+  const thumbnailListing = creatorListings.find((product) => product.id === creatorThumbnail.id)
 
   assert.equal(creatorProducts.length, 10)
   assert.equal(getCategoryAvailability('creator-kits'), 'contact')
-  assert.deepEqual(sharedThumbnail.additionalCategoryIds, ['creator-kits'])
-  assert.equal(sharedListing.name, 'YouTube Thumbnail')
-  assert.equal(sharedListing.id, sharedThumbnail.id)
-  assert.equal(sharedListing.packages[0].price, 49)
+  assert.equal(creatorThumbnail.priceApproval, 'approved')
+  assert.equal(thumbnailListing.name, 'YouTube Thumbnail')
+  assert.equal(thumbnailListing.id, creatorThumbnail.id)
+  assert.equal(thumbnailListing.packages[0].price, 49)
   assert.equal(creatorListings.length, 11)
   assert.equal(existingDrafts.length, 8)
   assert.ok(creatorProducts.every((product) =>
     product.status === PRODUCT_STATUS.COMING_SOON &&
     product.packages.length === 0 &&
     product.configurationFields.length > 0 &&
-    product.artworkPath?.startsWith('/Images/creator-kits/')
+    product.artworkPath?.startsWith('/Images/creator-covers/')
   ))
 })
 
