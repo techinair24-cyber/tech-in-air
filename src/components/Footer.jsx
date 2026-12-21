@@ -4,7 +4,7 @@ import { getPublicMediaUrl, usePublishedPage } from '../lib/publicContent'
 import { getSafeExternalUrl, getSafeInternalPath, getSiteSettings } from '../lib/pageContent.mjs'
 
 const publicFooterPaths = new Set([
-  '/', '/about', '/services', '/business-solutions', '/projects', '/reviews', '/contact',
+  '/', '/about', '/services', '/business-solutions', '/projects', '/products', '/reviews', '/contact',
   '/privacy-policy', '/terms-and-conditions', '/no-refund-cancellation-policy',
 ])
 
@@ -59,6 +59,14 @@ export default function Footer(){
           <h2>Explore</h2>
           <ul>
             {exploreLinks.map((item) => <li key={item.href}><Link to={item.href}>{item.label}</Link></li>)}
+          </ul>
+        </div>
+        <div className="site-footer-column">
+          <h2>Our Products</h2>
+          <ul>
+            <li><Link to="/products/air-tools">Air Tools</Link></li>
+            <li><Link to="/products/air-motion-ai">Air Motion AI</Link></li>
+            <li><Link to="/products/night-shift-3am">Night Shift: 3 AM</Link></li>
           </ul>
         </div>
         <div className="site-footer-column">

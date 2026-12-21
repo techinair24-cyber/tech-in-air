@@ -47,6 +47,8 @@ import ClaimPreviousOrder from './pages/ClaimPreviousOrder'
 import CustomerReceipt from './pages/CustomerReceipt'
 import ProtectedRoute from './components/ProtectedRoute'
 import ChristmasEdition, { CHRISTMAS_EDITION_ENABLED, ChristmasGreetingBanner } from './components/ChristmasEdition'
+import OurProducts from './pages/OurProducts'
+import OurProductDetail from './pages/OurProductDetail'
 
 export default function App() {
   const location = useLocation()
@@ -129,6 +131,8 @@ export default function App() {
 
               <Route path="/projects" element={<ProjectsPage />} />
               <Route path="/projects/:id" element={<ProjectDetail />} />
+              <Route path="/products" element={<OurProducts />} />
+              <Route path="/products/:slug" element={<OurProductDetail />} />
 
               {/* Tech in Air Store */}
               <Route path="/store" element={<StorePage />} />

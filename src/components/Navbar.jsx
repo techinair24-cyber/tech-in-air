@@ -24,6 +24,7 @@ const publicNavigationPaths = new Set([
   '/services',
   '/business-solutions',
   '/projects',
+  '/products',
   '/store',
   '/reviews',
   '/contact',
@@ -160,6 +161,7 @@ export default function Navbar() {
       dropdown: true
     },
     { label: 'Projects', href: '/projects' },
+    { label: 'Our Products', href: '/products' },
     { label: 'Store', href: '/store' },
     { label: 'Reviews', href: '/reviews' },
     { label: 'Contact', href: '/contact' },
@@ -175,7 +177,22 @@ export default function Navbar() {
     ? configuredLinks
     : defaultLinks
 
-  const links = [...baseLinks]
+  const orderedHrefs = [
+    '/',
+    '/about',
+    '/business-solutions',
+    '/projects',
+    '/products',
+    '/store',
+    '/reviews',
+    '/contact',
+  ]
+  const orderedLabels = new Map(defaultLinks.map((link) => [link.href, link]))
+  const extraLinks = baseLinks.filter((link) => !orderedHrefs.includes(link.href))
+  const links = orderedHrefs
+    .map((href) => baseLinks.find((link) => link.href === href) || orderedLabels.get(href))
+    .filter(Boolean)
+    .concat(extraLinks)
 
   if (!links.some((link) => link.href === '/store')) {
     const projectsIndex = links.findIndex(
@@ -186,6 +203,19 @@ export default function Navbar() {
       label: 'Store',
       href: '/store',
       dropdown: false
+    }
+
+    if (!links.some((link) => link.href === '/products')) {
+      const projectsIndex = links.findIndex((link) => link.href === '/projects')
+      const storeIndex = links.findIndex((link) => link.href === '/store')
+      const productsLink = { label: 'Our Products', href: '/products', dropdown: false }
+      if (storeIndex !== -1) {
+        links.splice(storeIndex, 0, productsLink)
+      } else if (projectsIndex !== -1) {
+        links.splice(projectsIndex + 1, 0, productsLink)
+      } else {
+        links.push(productsLink)
+      }
     }
 
     if (projectsIndex !== -1) {
@@ -213,6 +243,10 @@ export default function Navbar() {
       )
     }
 
+    if (href === '/products') {
+      return location.pathname === '/products' || location.pathname.startsWith('/products/')
+    }
+
     return location.pathname === href
   }
 
@@ -230,7 +264,7 @@ export default function Navbar() {
         </Link>
 
         <nav
-          className="hidden items-center gap-4 xl:flex 2xl:gap-6"
+          className="hidden items-center gap-4 2xl:flex 2xl:gap-6"
           aria-label="Primary navigation"
         >
           {links.map((link) => (
@@ -429,7 +463,7 @@ export default function Navbar() {
           <ThemeToggle />
         </nav>
 
-        <div className="flex shrink-0 items-center gap-1 xl:hidden">
+        <div className="flex shrink-0 items-center gap-1 2xl:hidden">
           <StoreActions
             onNavigate={() => {
               setOpen(false)
@@ -451,7 +485,7 @@ export default function Navbar() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.2, ease: 'easeOut' }}
-            className="max-h-[calc(100dvh-72px)] overflow-y-auto border-t border-[var(--border)] bg-[var(--bg)] px-6 py-5 xl:hidden"
+            className="max-h-[calc(100dvh-72px)] overflow-y-auto border-t border-[var(--border)] bg-[var(--bg)] px-6 py-5 2xl:hidden"
           >
             <div className="mx-auto flex max-w-xl flex-col gap-1">
               {links.map((link) => (

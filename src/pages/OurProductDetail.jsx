@@ -1,0 +1,115 @@
+import { Link, useParams } from 'react-router-dom'
+import { motion, useReducedMotion } from 'framer-motion'
+import { ArrowLeft, ArrowRight, ExternalLink } from 'lucide-react'
+import { getOurProductBySlug, ourProducts } from '../data/ourProducts'
+import ProductLogo from '../components/ProductLogo'
+import NotFoundPage from './NotFound'
+
+export default function OurProductDetail() {
+  const { slug } = useParams()
+  const reduceMotion = useReducedMotion()
+  const product = getOurProductBySlug(slug)
+
+  if (!product) return <NotFoundPage />
+
+  const otherProducts = ourProducts
+    .filter((item) => item.id !== product.id)
+    .sort((a, b) => a.displayOrder - b.displayOrder)
+
+  return (
+    <div className={`our-product-detail our-product-detail--${product.id}`}>
+      <div className="container">
+        <nav className="our-product-breadcrumb" aria-label="Breadcrumb">
+          <Link to="/">Home</Link>
+          <span aria-hidden="true">/</span>
+          <Link to="/products">Our Products</Link>
+          <span aria-hidden="true">/</span>
+          <span aria-current="page">{product.name}</span>
+        </nav>
+
+        <motion.section
+          className="our-product-detail-hero"
+          initial={reduceMotion ? false : { opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: reduceMotion ? 0 : 0.5 }}
+        >
+          <div className="our-product-detail-logo">
+            <ProductLogo product={product} />
+          </div>
+          <div className="our-product-detail-copy">
+            <div className="our-product-detail-meta">
+              <span>{product.category}</span>
+              <span className={`our-product-status ${product.status === 'Launched' ? 'is-launched' : 'is-development'}`}>
+                {product.releaseLabel}
+              </span>
+            </div>
+            <p className="our-product-brand">{product.brand}</p>
+            <h1>{product.name}</h1>
+            <p className="our-product-detail-tagline">{product.tagline}</p>
+            <p className="our-product-detail-description">{product.detailedDescription}</p>
+
+            {product.status === 'In Development' && (
+              <div className="our-product-coming-soon">
+                <strong>Coming Soon</strong>
+                <span>Currently under active development.</span>
+              </div>
+            )}
+
+            <div className="our-product-detail-actions">
+              {product.id === 'air-tools' && product.officialWebsiteUrl ? (
+                <a href={product.officialWebsiteUrl} target="_blank" rel="noopener noreferrer" className="our-product-primary-action">
+                  Launch Air Tools <ExternalLink size={17} aria-hidden="true" />
+                </a>
+              ) : null}
+              <Link to="/products" className="our-product-secondary-action">
+                <ArrowLeft size={17} aria-hidden="true" /> Back to Our Products
+              </Link>
+            </div>
+          </div>
+        </motion.section>
+
+        <section className="our-product-feature-section" aria-labelledby="feature-heading">
+          <p className="our-products-eyebrow">{product.status === 'Launched' ? 'AVAILABLE HIGHLIGHTS' : 'PLANNED HIGHLIGHTS'}</p>
+          <h2 id="feature-heading">{product.id === 'air-tools' ? 'Built for everyday work' : product.id === 'air-motion-ai' ? 'The creative platform vision' : 'The planned experience'}</h2>
+          <div className="our-product-feature-grid">
+            {product.features.map((feature) => (
+              <article className="our-product-feature" key={feature.name}>
+                <span aria-hidden="true" />
+                <div>
+                  <h3>{feature.name}</h3>
+                  {feature.availability === 'planned' && <p>Planned feature — in development</p>}
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        {product.screenshots.length > 0 && (
+          <section className="our-product-media-section" aria-label={`${product.name} media`}>
+            {product.screenshots.map((src) => (
+              <img key={src} src={src} alt="" loading="lazy" decoding="async" />
+            ))}
+            {product.promotionalVideoUrl && <video src={product.promotionalVideoUrl} controls />}
+            {product.trailerUrl && <video src={product.trailerUrl} controls />}
+          </section>
+        )}
+
+        <section className="our-product-discovery" aria-labelledby="discover-heading">
+          <h2 id="discover-heading">Discover other Tech in Air products</h2>
+          <div className="our-product-discovery-grid">
+            {otherProducts.map((item) => (
+              <Link key={item.id} to={`/products/${item.slug}`} className="our-product-discovery-card">
+                <ProductLogo product={item} />
+                <div>
+                  <p>{item.category}</p>
+                  <h3>{item.name}</h3>
+                  <span>{item.releaseLabel} <ArrowRight size={15} aria-hidden="true" /></span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      </div>
+    </div>
+  )
+}

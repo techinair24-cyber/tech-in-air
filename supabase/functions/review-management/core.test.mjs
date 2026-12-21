@@ -304,3 +304,4 @@ test('preserves existing review status, validation, and photo-selection rules', 
     ['1/new.png'],
   ).nextPaths, ['1/old.jpg', '1/new.png'])
 })
+

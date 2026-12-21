@@ -28,6 +28,8 @@ import {
 import { businessServices } from '../data/businessSolutions'
 import { getPageText, getPublishedSection, getSafeInternalPath, getSectionItems } from '../lib/pageContent.mjs'
 import { getPublicMediaUrl, usePublishedPage, usePublishedProjects, usePublishedServices } from '../lib/publicContent'
+import { ourProducts } from '../data/ourProducts'
+import OurProductsCard from '../components/OurProductsCard'
 
 const defaultCapabilities = [
   { title: 'Artificial Intelligence & Machine Learning', description: 'Practical intelligent systems for classification, prediction and decision support.' },
@@ -353,6 +355,26 @@ export default function Home() {
                 </motion.article>
               )
             })}
+          </div>
+        </div>
+      </motion.section>
+
+      <motion.section id="our-products" className="home-section home-section--surface" {...motionProps}>
+        <div className="container">
+          <SectionHeading
+            eyebrow="Innovation by Tech in Air"
+            title="Our Products"
+            description="Explore technology platforms and original games we are creating across productivity, artificial intelligence and immersive gaming."
+          />
+          <div className="our-products-grid our-products-grid--home">
+            {[...ourProducts].sort((a, b) => a.displayOrder - b.displayOrder).map((product, index) => (
+              <OurProductsCard key={product.id} product={product} index={index} compact />
+            ))}
+          </div>
+          <div className="mt-7 text-center">
+            <Link to="/products" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold text-white hover:bg-blue-700">
+              View All Our Products
+            </Link>
           </div>
         </div>
       </motion.section>

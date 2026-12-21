@@ -56,6 +56,22 @@ const routeMetadata = {
     title: 'Tech in Air Projects | Software, AI/ML, IoT & Embedded Systems',
     description: 'Explore Tech in Air projects across Software, AI/ML, IoT, Android and Embedded Systems, with project details and technologies.',
   },
+  '/products': {
+    title: 'Our Products | Tech in Air',
+    description: 'Explore Air Tools, Air Motion AI and Night Shift: 3 AM from Tech in Air.',
+  },
+  '/products/air-tools': {
+    title: 'Air Tools | Tech in Air',
+    description: 'Explore Air Tools, an all-in-one online utility platform for everyday file, image, document and developer tasks.',
+  },
+  '/products/air-motion-ai': {
+    title: 'Air Motion AI | Tech in Air',
+    description: 'Discover the vision for Air Motion AI, an upcoming intelligent platform for creative media.',
+  },
+  '/products/night-shift-3am': {
+    title: 'Night Shift: 3 AM | Tech in Air',
+    description: 'Discover Night Shift: 3 AM, an upcoming atmospheric horror survival game by Tech in Air.',
+  },
   '/process': {
     title: 'Tech in Air Project Process | From Idea to Implementation',
     description: 'See how Tech in Air discusses requirements, plans and develops projects, tests demonstrations, and provides documentation support.',
