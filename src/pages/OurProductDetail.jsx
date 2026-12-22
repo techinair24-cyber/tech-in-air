@@ -56,9 +56,9 @@ export default function OurProductDetail() {
             )}
 
             <div className="our-product-detail-actions">
-              {product.id === 'air-tools' && product.officialWebsiteUrl ? (
+              {(product.externalLaunchEnabled && product.officialWebsiteUrl) ? (
                 <a href={product.officialWebsiteUrl} target="_blank" rel="noopener noreferrer" className="our-product-primary-action">
-                  Launch Air Tools <ExternalLink size={17} aria-hidden="true" />
+                  {product.id === 'air-tools' ? 'Launch Air Tools' : 'Launch Air Motion AI'} <ExternalLink size={17} aria-hidden="true" />
                 </a>
               ) : null}
               <Link to="/products" className="our-product-secondary-action">
@@ -70,7 +70,7 @@ export default function OurProductDetail() {
 
         <section className="our-product-feature-section" aria-labelledby="feature-heading">
           <p className="our-products-eyebrow">{product.status === 'Launched' ? 'AVAILABLE HIGHLIGHTS' : 'PLANNED HIGHLIGHTS'}</p>
-          <h2 id="feature-heading">{product.id === 'air-tools' ? 'Built for everyday work' : product.id === 'air-motion-ai' ? 'The creative platform vision' : 'The planned experience'}</h2>
+          <h2 id="feature-heading">{product.id === 'air-tools' ? 'Built for everyday work' : product.id === 'air-motion-ai' ? 'Available creative tools' : 'The planned experience'}</h2>
           <div className="our-product-feature-grid">
             {product.features.map((feature) => (
               <article className="our-product-feature" key={feature.name}>

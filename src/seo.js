@@ -65,8 +65,8 @@ const routeMetadata = {
     description: 'Explore Air Tools, an all-in-one online utility platform for everyday file, image, document and developer tasks.',
   },
   '/products/air-motion-ai': {
-    title: 'Air Motion AI | Tech in Air',
-    description: 'Discover the vision for Air Motion AI, an upcoming intelligent platform for creative media.',
+    title: 'Air Motion AI | Launched AI Creative Media Platform',
+    description: 'Launch Air Motion AI for Text-to-Image, Video Merge and authorized image and video editing with Watermark Utility.',
   },
   '/products/night-shift-3am': {
     title: 'Night Shift: 3 AM | Tech in Air',

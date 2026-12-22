@@ -4940,7 +4940,8 @@ html.dark .our-product-status.is-development {
   outline-offset: 3px;
 }
 
-.our-product-card--air-tools .our-product-card-actions {
+.our-product-card--air-tools .our-product-card-actions,
+.our-product-card--air-motion-ai .our-product-card-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
 }
@@ -5259,7 +5260,8 @@ html.dark .our-product-status.is-development {
   }
 
   .our-product-card-actions,
-  .our-product-card--air-tools .our-product-card-actions {
+  .our-product-card--air-tools .our-product-card-actions,
+  .our-product-card--air-motion-ai .our-product-card-actions {
     display: grid;
     grid-template-columns: 1fr;
   }

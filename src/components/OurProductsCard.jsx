@@ -32,25 +32,23 @@ export default function OurProductsCard({ product, index = 0, compact = false })
         <p className="our-product-description">{product.shortDescription}</p>
       </div>
       <div className="our-product-card-actions">
-        {product.id === 'air-tools' && product.officialWebsiteUrl ? (
+        {(product.externalLaunchEnabled && product.officialWebsiteUrl) ? (
           <a
             href={product.officialWebsiteUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="our-product-primary-action"
           >
-            Launch Air Tools <ExternalLink size={16} aria-hidden="true" />
+            {product.id === 'air-tools' ? 'Launch Air Tools' : 'Launch Air Motion AI'} <ExternalLink size={16} aria-hidden="true" />
           </a>
         ) : null}
         <Link
           to={`/products/${product.slug}`}
-          className={product.id === 'air-tools' ? 'our-product-secondary-action' : 'our-product-primary-action'}
+          className={(product.id === 'air-tools' || product.id === 'air-motion-ai') ? 'our-product-secondary-action' : 'our-product-primary-action'}
         >
-          {product.id === 'air-tools'
+          {product.id === 'air-tools' || product.id === 'air-motion-ai'
             ? 'Learn More'
-            : product.id === 'air-motion-ai'
-              ? 'Discover Air Motion AI'
-              : 'Discover the Game'}
+            : 'Discover the Game'}
           <ArrowRight size={16} aria-hidden="true" />
         </Link>
       </div>

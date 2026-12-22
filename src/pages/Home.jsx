@@ -364,7 +364,7 @@ export default function Home() {
           <SectionHeading
             eyebrow="Innovation by Tech in Air"
             title="Our Products"
-            description="Explore technology platforms and original games we are creating across productivity, artificial intelligence and immersive gaming."
+            description="Explore launched technology platforms and our original game in development across productivity, artificial intelligence and immersive gaming."
           />
           <div className="our-products-grid our-products-grid--home">
             {[...ourProducts].sort((a, b) => a.displayOrder - b.displayOrder).map((product, index) => (
