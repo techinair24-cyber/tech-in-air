@@ -110,14 +110,14 @@ export function ChristmasStoreAccent() {
   )
 }
 
-export default function ChristmasEdition() {
+export default function ChristmasEdition({ suppressParticles = false }) {
   if (!CHRISTMAS_EDITION_ENABLED) return null
 
   return (
     <>
       <ChristmasNavLights />
-      <ChristmasSnowfall />
-      <ChristmasGlobalSparkles />
+      {!suppressParticles && <ChristmasSnowfall />}
+      {!suppressParticles && <ChristmasGlobalSparkles />}
     </>
   )
 }

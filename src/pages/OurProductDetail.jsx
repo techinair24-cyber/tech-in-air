@@ -48,9 +48,9 @@ export default function OurProductDetail() {
             <p className="our-product-detail-tagline">{product.tagline}</p>
             <p className="our-product-detail-description">{product.detailedDescription}</p>
 
-            {product.status === 'In Development' && (
+            {product.status === 'Under Development' && (
               <div className="our-product-coming-soon">
-                <strong>Coming Soon</strong>
+                <strong>Under development</strong>
                 <span>Currently under active development.</span>
               </div>
             )}

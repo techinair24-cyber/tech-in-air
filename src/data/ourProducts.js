@@ -73,8 +73,8 @@ export const ourProducts = [
       'Enter the mysterious Blackwood Research Centre in an atmospheric horror survival experience. Discover the secrets surrounding Project Echo as the mystery unfolds.',
     logoPath: '/Images/our-products/night-shift-3am-logo.webp',
     brandColors: ['#09090b', '#991b1b', '#27272a'],
-    status: 'In Development',
-    releaseLabel: 'Coming Soon',
+    status: 'Under Development',
+    releaseLabel: 'Under development',
     features: [
       { name: 'First-person psychological horror', availability: 'planned' },
       { name: 'Story-driven survival experience', availability: 'planned' },
@@ -94,7 +94,7 @@ export const ourProducts = [
 export const ourProductsSummary = {
   total: ourProducts.length,
   launched: ourProducts.filter((product) => product.status === 'Launched').length,
-  inDevelopment: ourProducts.filter((product) => product.status === 'In Development').length,
+  inDevelopment: ourProducts.filter((product) => product.status === 'Under Development').length,
 }
 
 export function getOurProductBySlug(slug) {

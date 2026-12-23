@@ -83,7 +83,7 @@ export default function App() {
 
   return (
     <div className={`public-site min-h-screen bg-[var(--bg)] text-[var(--foreground)] transition-colors duration-200${CHRISTMAS_EDITION_ENABLED ? ' christmas-edition-active' : ''}`}>
-      <ChristmasEdition />
+      <ChristmasEdition suppressParticles={location.pathname === '/about'} />
       <OpeningAnimation />
       <WishlistHeartBurst />
       <SeoMetadata />

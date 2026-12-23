@@ -920,6 +920,7 @@ export async function paymentWebhookHandler({
   rawBody,
   env,
   service,
+  deferProcessing = false,
   fetchImpl = fetch
 }) {
   if (!env.RAZORPAY_WEBHOOK_SECRET) {
@@ -965,13 +966,42 @@ export async function paymentWebhookHandler({
     return { received: true, duplicate: true }
   }
   if (claim.status === 'processing') {
-    throw new StoreCheckoutError('webhook_already_processing', 'Webhook processing is being retried.', 503)
+    return { received: true, duplicate: true, status: 'processing' }
   }
   if (claim.status !== 'claimed' || typeof claim.processingToken !== 'string') {
     throw new StoreCheckoutError('webhook_claim_unavailable', 'Webhook processing is being retried.', 503)
   }
   const processingToken = claim.processingToken
 
+  if (deferProcessing) {
+    return {
+      received: true,
+      deferred: true,
+      status: 'accepted',
+      event,
+      eventId,
+      processingToken
+    }
+  }
+
+  return processPaymentWebhookEvent({
+    event,
+    eventId,
+    processingToken,
+    env,
+    service,
+    fetchImpl
+  })
+}
+
+export async function processPaymentWebhookEvent({
+  event,
+  eventId,
+  processingToken,
+  env,
+  service,
+  fetchImpl = fetch
+}) {
   try {
     let result = 'ignored'
     if (event.event === 'refund.processed' || event.event === 'refund.failed') {

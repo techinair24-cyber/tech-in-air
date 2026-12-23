@@ -226,7 +226,7 @@ export default function Navbar() {
   }
 
   const brandName = typeof brand.name === 'string' && brand.name.trim() ? brand.name : 'Tech in Air'
-  const logo = getPublicMediaUrl(brand.logoPath || brand.logo) || '/Logo/TA%20logo.png'
+  const logo = getPublicMediaUrl(brand.logoPath || brand.logo) || '/Logo/Tech in Air Logo.png'
 
   const isActive = (href) => {
     if (href === '/store') {
@@ -252,8 +252,8 @@ export default function Navbar() {
 
   return (
     <header className={`fixed top-0 z-50 h-[72px] w-full transition-all duration-300 ${scrolled ? 'border-b border-[var(--border)] bg-[var(--navbar-bg)] backdrop-blur-xl' : 'bg-[var(--bg)]'}`}>
-      <div className="container flex h-full items-center justify-between">
-        <Link to="/" className="flex shrink-0 items-center gap-2.5" aria-label={`${brandName} home`}>
+      <div className="container navbar-shell">
+        <Link to="/" className="navbar-brand" aria-label={`${brandName} home`}>
           <span className="christmas-logo-wrap">
             <img src={logo} alt="" className="h-11 w-11 object-contain" />
             <span className="christmas-logo-hat" aria-hidden="true"><i /></span>
@@ -263,10 +263,8 @@ export default function Navbar() {
           </span>
         </Link>
 
-        <nav
-          className="hidden items-center gap-4 2xl:flex 2xl:gap-6"
-          aria-label="Primary navigation"
-        >
+        <nav className="navbar-desktop" aria-label="Primary navigation">
+          <div className="navbar-primary">
           {links.map((link) => (
             link.dropdown ? (
               <div
@@ -414,6 +412,8 @@ export default function Navbar() {
               </Link>
             )
           ))}
+          </div>
+          <div className="navbar-actions">
           <StoreActions />
 
           {loading ? null : isCustomer ? (
@@ -461,9 +461,10 @@ export default function Navbar() {
           </Link>
 
           <ThemeToggle />
+          </div>
         </nav>
 
-        <div className="flex shrink-0 items-center gap-1 2xl:hidden">
+        <div className="flex shrink-0 items-center gap-1 xl:hidden">
           <StoreActions
             onNavigate={() => {
               setOpen(false)
@@ -485,7 +486,7 @@ export default function Navbar() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.2, ease: 'easeOut' }}
-            className="max-h-[calc(100dvh-72px)] overflow-y-auto border-t border-[var(--border)] bg-[var(--bg)] px-6 py-5 2xl:hidden"
+            className="max-h-[calc(100dvh-72px)] overflow-y-auto border-t border-[var(--border)] bg-[var(--bg)] px-6 py-5 xl:hidden"
           >
             <div className="mx-auto flex max-w-xl flex-col gap-1">
               {links.map((link) => (

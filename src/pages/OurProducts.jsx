@@ -30,7 +30,7 @@ export default function OurProducts() {
           >
             <div><strong>{ourProductsSummary.total}</strong><span>Products</span></div>
             <div><strong>{ourProductsSummary.launched}</strong><span>Launched</span></div>
-            <div><strong>{ourProductsSummary.inDevelopment}</strong><span>In Development</span></div>
+            <div><strong>{ourProductsSummary.inDevelopment}</strong><span>Under Development</span></div>
           </motion.div>
         </div>
       </section>

@@ -1150,7 +1150,7 @@ test('webhook duplicates are acknowledged without repeating provider work', asyn
   assert.equal(service.calls.length, 1)
 })
 
-test('actively processing webhook events return a retryable error instead of an acknowledgement', async () => {
+test('actively processing webhook events are acknowledged as duplicates', async () => {
   const rawBody = JSON.stringify({
     entity: 'event',
     account_id: 'acc_test',
@@ -1168,20 +1168,56 @@ test('actively processing webhook events return a retryable error instead of an 
   })
   const signature = await hmac(enabledEnv.RAZORPAY_WEBHOOK_SECRET, rawBody)
 
-  await assert.rejects(
-    () => paymentWebhookHandler({
-      request: request({
-        'x-razorpay-signature': signature,
-        'x-razorpay-event-id': 'evt_active'
-      }),
-      rawBody,
-      env: enabledEnv,
-      service,
-      fetchImpl: async () => { throw new Error('an active claim must not call Razorpay') }
+  const result = await paymentWebhookHandler({
+    request: request({
+      'x-razorpay-signature': signature,
+      'x-razorpay-event-id': 'evt_active'
     }),
-    (error) => error.code === 'webhook_already_processing' && error.status === 503
-  )
+    rawBody,
+    env: enabledEnv,
+    service,
+    fetchImpl: async () => { throw new Error('an active claim must not call Razorpay') }
+  })
+  assert.equal(result.received, true)
+  assert.equal(result.duplicate, true)
   assert.equal(service.calls.some((call) => call.name === 'finish_store_webhook_event'), false)
+})
+
+test('claimed webhook events can be durably deferred for asynchronous reconciliation', async () => {
+  const rawBody = JSON.stringify({
+    entity: 'event',
+    account_id: 'acc_test',
+    event: 'payment.captured',
+    contains: ['payment'],
+    payload: {
+      payment: {
+        entity: { id: 'pay_abc123', order_id: 'order_abc123' }
+      }
+    },
+    created_at: 1700000000
+  })
+  const service = mockService({
+    claim_store_webhook_event: () => ({
+      status: 'claimed',
+      processingToken: '123e4567-e89b-12d3-a456-426614174004'
+    })
+  })
+  const signature = await hmac(enabledEnv.RAZORPAY_WEBHOOK_SECRET, rawBody)
+  const result = await paymentWebhookHandler({
+    request: request({
+      'x-razorpay-signature': signature,
+      'x-razorpay-event-id': 'evt_deferred'
+    }),
+    rawBody,
+    env: enabledEnv,
+    service,
+    deferProcessing: true,
+    fetchImpl: async () => { throw new Error('deferred events must not process before acknowledgement') }
+  })
+  assert.equal(result.received, true)
+  assert.equal(result.deferred, true)
+  assert.equal(result.eventId, 'evt_deferred')
+  assert.equal(result.processingToken, '123e4567-e89b-12d3-a456-426614174004')
 })
 
 test('failed payment RPC results leave webhook events retryable', async () => {

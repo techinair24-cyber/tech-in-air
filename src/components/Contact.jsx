@@ -5,6 +5,7 @@ import { SiWhatsapp, SiInstagram, SiGmail } from 'react-icons/si'
 import { FiArrowUpRight } from 'react-icons/fi'
 import ContactForm from './ContactForm'
 import { getPageText, getSafeExternalUrl } from '../lib/pageContent.mjs'
+import { founderIdentity } from '../data/founder'
 
 export default function Contact({ contact = {}, intro = {} }) {
   const phone = typeof contact.phone === 'string' && contact.phone.trim() ? contact.phone : '+91 8310808011'
@@ -58,6 +59,12 @@ export default function Contact({ contact = {}, intro = {} }) {
           transition={{ duration: 0.45, ease: 'easeOut' }}
           className="space-y-5"
         >
+          <aside className="mb-6 border-y border-[var(--border)] py-5" aria-label="Tech in Air official identity">
+            <p className="text-sm font-bold text-[var(--foreground)]">{founderIdentity.organization}</p>
+            <p className="mt-1 text-sm text-[var(--muted)]">{founderIdentity.initiativeType}</p>
+            <p className="mt-3 text-sm text-[var(--foreground)]">{founderIdentity.name}</p>
+            <p className="text-sm text-[var(--muted)]">{founderIdentity.designation}, {founderIdentity.organization}</p>
+          </aside>
           <div className="mb-2 overflow-hidden rounded-[1.25rem] border border-[var(--border)] bg-[var(--surface)]">
             <img
               src="/Images/contact-workspace.png"

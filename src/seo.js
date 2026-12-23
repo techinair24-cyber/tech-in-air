@@ -9,8 +9,8 @@ const routeMetadata = {
     description: 'Tech In Air provides AI, software development, web development, Android applications, academic projects and digital business solutions.',
   },
   '/about': {
-    title: 'About Tech in Air | Technology Project Development in Bangalore',
-    description: 'Tech in Air is a technology-focused project development initiative based in Bangalore, working across Software, AI, Machine Learning, IoT and Embedded Systems.',
+    title: 'About Tech in Air | Independent Technology Initiative',
+    description: 'Learn about Tech in Air, an independent technology initiative founded in 2026 to create practical digital solutions through creativity, engineering and innovation.',
   },
   '/services': {
     title: 'Tech in Air Services | Software, AI/ML, IoT & Embedded Systems',
@@ -143,7 +143,7 @@ export function renderSeoHead(metadata) {
   const url = escapeHtml(metadata.url)
   const image = escapeHtml(metadata.image)
 
-  return [
+  const tags = [
     `<title>${title}</title>`,
     `<meta name="description" content="${description}" />`,
     `<link rel="canonical" href="${url}" />`,
@@ -159,5 +159,40 @@ export function renderSeoHead(metadata) {
     `<meta name="twitter:description" content="${description}" />`,
     `<meta name="twitter:image" content="${image}" />`,
     '<meta name="twitter:image:alt" content="Tech in Air logo" />',
-  ].join('\n    ')
+  ]
+
+  if (metadata.url.endsWith('/about')) {
+    tags.push(`<script type="application/ld+json" data-tech-in-air-jsonld="true">${JSON.stringify({
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'Organization',
+          '@id': `${SITE_URL}/#organization`,
+          name: 'Tech in Air',
+          url: `${SITE_URL}/`,
+          foundingDate: '2026-08',
+          logo: { '@type': 'ImageObject', url: LOGO_URL },
+          founder: { '@type': 'Person', '@id': `${SITE_URL}/#founder`, name: 'Tibin P Samuel', jobTitle: 'Founder & Developer' },
+        },
+        {
+          '@type': 'AboutPage',
+          '@id': `${metadata.url}#about`,
+          url: metadata.url,
+          name: 'About Tech in Air',
+          isPartOf: { '@id': `${SITE_URL}/#website` },
+          about: { '@id': `${SITE_URL}/#organization` },
+          mainEntity: { '@id': `${SITE_URL}/#organization` },
+        },
+        {
+          '@type': 'Person',
+          '@id': `${SITE_URL}/#founder`,
+          name: 'Tibin P Samuel',
+          jobTitle: 'Founder & Developer',
+          worksFor: { '@id': `${SITE_URL}/#organization` },
+        },
+      ],
+    })}</script>`)
+  }
+
+  return tags.join('\n    ')
 }

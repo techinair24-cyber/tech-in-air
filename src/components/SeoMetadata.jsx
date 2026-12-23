@@ -131,7 +131,42 @@ export default function SeoMetadata() {
     updateMetaTag('name', 'twitter:image:alt', 'Tech in Air logo')
     updateCanonical(metadata.url)
 
-    if (service) {
+    if (pathname === '/about') {
+      structuredData = document.createElement('script')
+      structuredData.type = 'application/ld+json'
+      structuredData.setAttribute('data-tech-in-air-jsonld', 'true')
+      structuredData.textContent = JSON.stringify({
+        '@context': 'https://schema.org',
+        '@graph': [
+          {
+            '@type': 'Organization',
+            '@id': `${SITE_URL}/#organization`,
+            name: 'Tech in Air',
+            url: `${SITE_URL}/`,
+            foundingDate: '2026-08',
+            logo: { '@type': 'ImageObject', url: LOGO_URL },
+            founder: { '@id': `${SITE_URL}/#founder` },
+          },
+          {
+            '@type': 'AboutPage',
+            '@id': `${metadata.url}#about`,
+            url: metadata.url,
+            name: 'About Tech in Air',
+            isPartOf: { '@id': `${SITE_URL}/#website` },
+            about: { '@id': `${SITE_URL}/#organization` },
+            mainEntity: { '@id': `${SITE_URL}/#organization` },
+          },
+          {
+            '@type': 'Person',
+            '@id': `${SITE_URL}/#founder`,
+            name: 'Tibin P Samuel',
+            jobTitle: 'Founder & Developer',
+            worksFor: { '@id': `${SITE_URL}/#organization` },
+          },
+        ],
+      })
+      document.head.appendChild(structuredData)
+    } else if (service) {
       structuredData = document.createElement('script')
       structuredData.type = 'application/ld+json'
       structuredData.setAttribute('data-tech-in-air-jsonld', 'true')
