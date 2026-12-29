@@ -13,8 +13,7 @@ export const ourProducts = [
     logoPath: '/Images/our-products/tech-tools-logo.png',
     brandColors: ['#7c3aed', '#db2777', '#f97316'],
     status: 'Launched',
-    releaseLabel: 'Launched - Maintenance',
-    maintenance: true,
+    releaseLabel: 'Launched',
     features: [
       { name: 'PDF Tools', availability: 'available' },
       { name: 'Image Tools', availability: 'available' },

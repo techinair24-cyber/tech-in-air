@@ -55,13 +55,6 @@ export default function OurProductDetail() {
               </div>
             )}
 
-            {product.maintenance && (
-              <div className="our-product-coming-soon our-product-maintenance">
-                <strong>Maintenance & rebranding in progress</strong>
-                <span>Relaunch preparation is currently underway. Tech Tools is temporarily unavailable for use.</span>
-              </div>
-            )}
-
             {product.id === 'tech-tools' && (
               <div className="our-product-stats" aria-label="Tech Tools overview">
                 <div><strong>{product.toolCount}</strong><span>Online tools</span></div>
@@ -117,7 +110,6 @@ export default function OurProductDetail() {
                 </article>
               ))}
             </div>
-            <p className="our-product-pricing-note">Plan access and tool availability may be updated during the maintenance and relaunch period.</p>
           </section>
         )}
 

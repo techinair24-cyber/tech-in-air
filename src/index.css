@@ -7930,11 +7930,6 @@ html.dark .our-product-status.is-development {
   font-size: 0.78rem;
 }
 
-.our-product-maintenance {
-  border-color: color-mix(in srgb, #d97706 35%, var(--border));
-  background: color-mix(in srgb, #d97706 7%, var(--card));
-}
-
 .our-product-pricing-section {
   padding: 0 0 5.5rem;
 }
