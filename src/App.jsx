@@ -1,7 +1,7 @@
 
 import { useEffect } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Routes, Route, useLocation } from 'react-router-dom'
+import { Routes, Route, useLocation, Navigate } from 'react-router-dom'
 import { getPageAnchorFromHash } from './lib/authUrlFragment.mjs'
 import Navbar from './components/Navbar'
 import Footer from './components/Footer'
@@ -132,6 +132,7 @@ export default function App() {
               <Route path="/projects" element={<ProjectsPage />} />
               <Route path="/projects/:id" element={<ProjectDetail />} />
               <Route path="/products" element={<OurProducts />} />
+              <Route path="/products/air-tools" element={<Navigate to="/products/tech-tools" replace />} />
               <Route path="/products/:slug" element={<OurProductDetail />} />
 
               {/* Tech in Air Store */}

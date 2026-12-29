@@ -55,10 +55,24 @@ export default function OurProductDetail() {
               </div>
             )}
 
+            {product.maintenance && (
+              <div className="our-product-coming-soon our-product-maintenance">
+                <strong>Maintenance & rebranding in progress</strong>
+                <span>Relaunch preparation is currently underway. Tech Tools is temporarily unavailable for use.</span>
+              </div>
+            )}
+
+            {product.id === 'tech-tools' && (
+              <div className="our-product-stats" aria-label="Tech Tools overview">
+                <div><strong>{product.toolCount}</strong><span>Online tools</span></div>
+                <div><strong>{product.categoryCount}</strong><span>Categories</span></div>
+              </div>
+            )}
+
             <div className="our-product-detail-actions">
               {(product.externalLaunchEnabled && product.officialWebsiteUrl) ? (
                 <a href={product.officialWebsiteUrl} target="_blank" rel="noopener noreferrer" className="our-product-primary-action">
-                  {product.id === 'air-tools' ? 'Launch Air Tools' : 'Launch Air Motion AI'} <ExternalLink size={17} aria-hidden="true" />
+                  {product.id === 'tech-tools' ? 'Visit Tech Tools' : 'Launch Air Motion AI'} <ExternalLink size={17} aria-hidden="true" />
                 </a>
               ) : null}
               <Link to="/products" className="our-product-secondary-action">
@@ -70,7 +84,7 @@ export default function OurProductDetail() {
 
         <section className="our-product-feature-section" aria-labelledby="feature-heading">
           <p className="our-products-eyebrow">{product.status === 'Launched' ? 'AVAILABLE HIGHLIGHTS' : 'PLANNED HIGHLIGHTS'}</p>
-          <h2 id="feature-heading">{product.id === 'air-tools' ? 'Built for everyday work' : product.id === 'air-motion-ai' ? 'Available creative tools' : 'The planned experience'}</h2>
+          <h2 id="feature-heading">{product.id === 'tech-tools' ? 'Tools for every kind of digital task' : product.id === 'air-motion-ai' ? 'Available creative tools' : 'The planned experience'}</h2>
           <div className="our-product-feature-grid">
             {product.features.map((feature) => (
               <article className="our-product-feature" key={feature.name}>
@@ -83,6 +97,29 @@ export default function OurProductDetail() {
             ))}
           </div>
         </section>
+
+        {product.pricing && (
+          <section className="our-product-pricing-section" aria-labelledby="pricing-heading">
+            <p className="our-products-eyebrow">PLANS & ACCESS</p>
+            <h2 id="pricing-heading">Choose the right level of access</h2>
+            <div className="our-product-pricing-grid">
+              {product.pricing.map((plan) => (
+                <article className={`our-product-price-card${plan.featured ? ' is-featured' : ''}`} key={plan.name}>
+                  {plan.featured && <span className="our-product-price-badge">Most Popular</span>}
+                  <h3>{plan.name}</h3>
+                  <p className="our-product-price"><strong>{plan.price}</strong><span>{plan.period}</span></p>
+                  <p className="our-product-price-access">{plan.tools}</p>
+                  <ul>
+                    <li>{plan.name === 'Free' ? 'Essential everyday tools' : plan.name === 'Plus' ? 'Expanded professional toolkit' : 'Complete access to all 320 tools'}</li>
+                    <li>Responsive browser-based experience</li>
+                    <li>No software installation required</li>
+                  </ul>
+                </article>
+              ))}
+            </div>
+            <p className="our-product-pricing-note">Plan access and tool availability may be updated during the maintenance and relaunch period.</p>
+          </section>
+        )}
 
         {product.screenshots.length > 0 && (
           <section className="our-product-media-section" aria-label={`${product.name} media`}>

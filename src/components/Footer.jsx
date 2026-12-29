@@ -64,7 +64,7 @@ export default function Footer(){
         <div className="site-footer-column">
           <h2>Our Products</h2>
           <ul>
-            <li><Link to="/products/air-tools">Air Tools</Link></li>
+            <li><Link to="/products/tech-tools">Tech Tools</Link></li>
             <li><Link to="/products/air-motion-ai">Air Motion AI</Link></li>
             <li><Link to="/products/night-shift-3am">Night Shift: 3 AM</Link></li>
           </ul>

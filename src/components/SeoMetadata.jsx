@@ -123,12 +123,12 @@ export default function SeoMetadata() {
     updateMetaTag('property', 'og:site_name', 'Tech in Air')
     updateMetaTag('property', 'og:url', metadata.url)
     updateMetaTag('property', 'og:image', metadata.image)
-    updateMetaTag('property', 'og:image:alt', 'Tech in Air logo')
+    updateMetaTag('property', 'og:image:alt', pathname === '/products/tech-tools' ? 'Tech Tools official logo' : 'Tech in Air logo')
     updateMetaTag('name', 'twitter:card', 'summary_large_image')
     updateMetaTag('name', 'twitter:title', metadata.title)
     updateMetaTag('name', 'twitter:description', metadata.description)
     updateMetaTag('name', 'twitter:image', metadata.image)
-    updateMetaTag('name', 'twitter:image:alt', 'Tech in Air logo')
+    updateMetaTag('name', 'twitter:image:alt', pathname === '/products/tech-tools' ? 'Tech Tools official logo' : 'Tech in Air logo')
     updateCanonical(metadata.url)
 
     if (pathname === '/about') {
@@ -162,6 +162,40 @@ export default function SeoMetadata() {
             name: 'Tibin P Samuel',
             jobTitle: 'Founder & Developer',
             worksFor: { '@id': `${SITE_URL}/#organization` },
+          },
+        ],
+      })
+      document.head.appendChild(structuredData)
+    }     else if (pathname === '/products/tech-tools') {
+      structuredData = document.createElement('script')
+      structuredData.type = 'application/ld+json'
+      structuredData.setAttribute('data-tech-in-air-jsonld', 'true')
+      structuredData.textContent = JSON.stringify({
+        '@context': 'https://schema.org',
+        '@graph': [
+          {
+            '@type': 'SoftwareApplication',
+            name: 'Tech Tools',
+            alternateName: 'Tech Tools by Tech in Air',
+            applicationCategory: 'BusinessApplication',
+            operatingSystem: 'Web',
+            description: '320 online tools across 12 categories for PDF, image, document, media, developer, education, business, banking, stock, SEO, health and utility tasks.',
+            image: `${SITE_URL}/Images/our-products/tech-tools-logo.png`,
+            url: 'https://tech-tools.tech-in-air24.workers.dev/',
+            provider: { '@type': 'Organization', name: 'Tech in Air', url: `${SITE_URL}/` },
+            offers: [
+              { '@type': 'Offer', name: 'Free', price: '0', priceCurrency: 'INR' },
+              { '@type': 'Offer', name: 'Plus', price: '99', priceCurrency: 'INR' },
+              { '@type': 'Offer', name: 'Pro', price: '199', priceCurrency: 'INR' },
+            ],
+          },
+          {
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_URL}/` },
+              { '@type': 'ListItem', position: 2, name: 'Our Products', item: `${SITE_URL}/products` },
+              { '@type': 'ListItem', position: 3, name: 'Tech Tools', item: metadata.url },
+            ],
           },
         ],
       })

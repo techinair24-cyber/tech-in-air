@@ -1,4 +1,11 @@
 {
+  "redirects": [
+    {
+      "source": "/products/air-tools",
+      "destination": "/products/tech-tools",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     {
       "source": "/(.*)",

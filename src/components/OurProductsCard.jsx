@@ -39,14 +39,14 @@ export default function OurProductsCard({ product, index = 0, compact = false })
             rel="noopener noreferrer"
             className="our-product-primary-action"
           >
-            {product.id === 'air-tools' ? 'Launch Air Tools' : 'Launch Air Motion AI'} <ExternalLink size={16} aria-hidden="true" />
+            {product.id === 'tech-tools' ? 'Visit Tech Tools' : 'Launch Air Motion AI'} <ExternalLink size={16} aria-hidden="true" />
           </a>
         ) : null}
         <Link
           to={`/products/${product.slug}`}
-          className={(product.id === 'air-tools' || product.id === 'air-motion-ai') ? 'our-product-secondary-action' : 'our-product-primary-action'}
+          className={(product.id === 'tech-tools' || product.id === 'air-motion-ai') ? 'our-product-secondary-action' : 'our-product-primary-action'}
         >
-          {product.id === 'air-tools' || product.id === 'air-motion-ai'
+          {product.id === 'tech-tools' || product.id === 'air-motion-ai'
             ? 'Learn More'
             : 'Discover the Game'}
           <ArrowRight size={16} aria-hidden="true" />

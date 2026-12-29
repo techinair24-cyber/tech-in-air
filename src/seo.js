@@ -58,11 +58,12 @@ const routeMetadata = {
   },
   '/products': {
     title: 'Our Products | Tech in Air',
-    description: 'Explore Air Tools, Air Motion AI and Night Shift: 3 AM from Tech in Air.',
+    description: 'Explore Tech Tools, Air Motion AI and Night Shift: 3 AM from Tech in Air.',
   },
-  '/products/air-tools': {
-    title: 'Air Tools | Tech in Air',
-    description: 'Explore Air Tools, an all-in-one online utility platform for everyday file, image, document and developer tasks.',
+  '/products/tech-tools': {
+    title: 'Tech Tools | 320 Online Tools by Tech in Air',
+    description: 'Explore 320 Tech Tools across 12 categories, including PDF, image, document, media, developer, education, business, banking, stock, SEO, health and utility tools.',
+    image: `${SITE_URL}/Images/our-products/tech-tools-logo.png`,
   },
   '/products/air-motion-ai': {
     title: 'Air Motion AI | Launched AI Creative Media Platform',
@@ -126,7 +127,7 @@ export function getSeoMetadata(pathname) {
   if (!metadata) return null
 
   const url = `${SITE_URL}${path === '/' ? '/' : path}`
-  return { ...metadata, url, image: LOGO_URL }
+  return { ...metadata, url, image: metadata.image || LOGO_URL }
 }
 
 function escapeHtml(value) {
@@ -153,12 +154,12 @@ export function renderSeoHead(metadata) {
     '<meta property="og:site_name" content="Tech in Air" />',
     `<meta property="og:url" content="${url}" />`,
     `<meta property="og:image" content="${image}" />`,
-    '<meta property="og:image:alt" content="Tech in Air logo" />',
+    `<meta property="og:image:alt" content="${image.includes('tech-tools-logo') ? 'Tech Tools official logo' : 'Tech in Air logo'}" />`,
     '<meta name="twitter:card" content="summary_large_image" />',
     `<meta name="twitter:title" content="${title}" />`,
     `<meta name="twitter:description" content="${description}" />`,
     `<meta name="twitter:image" content="${image}" />`,
-    '<meta name="twitter:image:alt" content="Tech in Air logo" />',
+    `<meta name="twitter:image:alt" content="${image.includes('tech-tools-logo') ? 'Tech Tools official logo' : 'Tech in Air logo'}" />`,
   ]
 
   if (metadata.url.endsWith('/about')) {

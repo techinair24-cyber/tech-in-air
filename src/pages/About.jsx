@@ -6,8 +6,8 @@ import { ourProducts } from '../data/ourProducts'
 
 const aboutProducts = [
   {
-    ...ourProducts.find((product) => product.slug === 'air-tools'),
-    aboutDescription: 'Everyday File Tools, All in One Place.',
+    ...ourProducts.find((product) => product.slug === 'tech-tools'),
+    aboutDescription: '320 online tools across 12 categories for everyday productivity.',
   },
   {
     ...ourProducts.find((product) => product.slug === 'air-motion-ai'),
@@ -291,7 +291,7 @@ export default function AboutPage() {
                 >
                   <Link
                     to={`/products/${product.slug}`}
-                    className="about-premium-product-card"
+                    className={`about-premium-product-card about-premium-product-card--${product.slug}`}
                     aria-label={`View ${product.name}`}
                   >
                     <div className="about-premium-product-logo">
