@@ -254,9 +254,8 @@ export default function Navbar() {
     <header className={`fixed top-0 z-50 h-[72px] w-full transition-all duration-300 ${scrolled ? 'border-b border-[var(--border)] bg-[var(--navbar-bg)] backdrop-blur-xl' : 'bg-[var(--bg)]'}`}>
       <div className="container navbar-shell">
         <Link to="/" className="navbar-brand" aria-label={`${brandName} home`}>
-          <span className="christmas-logo-wrap">
+          <span className="navbar-logo-wrap">
             <img src={logo} alt="" className="h-11 w-11 object-contain" />
-            <span className="christmas-logo-hat" aria-hidden="true"><i /></span>
           </span>
           <span className="hidden text-[15px] font-bold tracking-[-0.02em] text-[var(--foreground)] sm:inline min-[390px]:inline">
             {brandName}
