@@ -123,12 +123,12 @@ export default function SeoMetadata() {
     updateMetaTag('property', 'og:site_name', 'Tech in Air')
     updateMetaTag('property', 'og:url', metadata.url)
     updateMetaTag('property', 'og:image', metadata.image)
-    updateMetaTag('property', 'og:image:alt', pathname === '/products/tech-tools' ? 'Tech Tools official logo' : 'Tech in Air logo')
+    updateMetaTag('property', 'og:image:alt', pathname === '/products/tech-tools' ? 'Tech Tools official logo' : pathname === '/products/air-business' ? 'Air Business official logo' : 'Tech in Air logo')
     updateMetaTag('name', 'twitter:card', 'summary_large_image')
     updateMetaTag('name', 'twitter:title', metadata.title)
     updateMetaTag('name', 'twitter:description', metadata.description)
     updateMetaTag('name', 'twitter:image', metadata.image)
-    updateMetaTag('name', 'twitter:image:alt', pathname === '/products/tech-tools' ? 'Tech Tools official logo' : 'Tech in Air logo')
+    updateMetaTag('name', 'twitter:image:alt', pathname === '/products/tech-tools' ? 'Tech Tools official logo' : pathname === '/products/air-business' ? 'Air Business official logo' : 'Tech in Air logo')
     updateCanonical(metadata.url)
 
     if (pathname === '/about') {
@@ -166,7 +166,36 @@ export default function SeoMetadata() {
         ],
       })
       document.head.appendChild(structuredData)
-    }     else if (pathname === '/products/tech-tools') {
+    } else if (pathname === '/products/air-business') {
+      structuredData = document.createElement('script')
+      structuredData.type = 'application/ld+json'
+      structuredData.setAttribute('data-tech-in-air-jsonld', 'true')
+      structuredData.textContent = JSON.stringify({
+        '@context': 'https://schema.org',
+        '@graph': [
+          {
+            '@type': 'MobileApplication',
+            name: 'Air Business',
+            alternateName: 'Air Business by Tech In Air',
+            applicationCategory: 'BusinessApplication',
+            operatingSystem: 'Android',
+            softwareVersion: '1.0.0',
+            description: 'Air Business is an Android business management application for billing, inventory and everyday business operations.',
+            image: `${SITE_URL}/Images/our-products/air-business-logo.png`,
+            provider: { '@type': 'Organization', name: 'Tech in Air', url: `${SITE_URL}/` },
+          },
+          {
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_URL}/` },
+              { '@type': 'ListItem', position: 2, name: 'Our Products', item: `${SITE_URL}/products` },
+              { '@type': 'ListItem', position: 3, name: 'Air Business', item: metadata.url },
+            ],
+          },
+        ],
+      })
+      document.head.appendChild(structuredData)
+    } else if (pathname === '/products/tech-tools') {
       structuredData = document.createElement('script')
       structuredData.type = 'application/ld+json'
       structuredData.setAttribute('data-tech-in-air-jsonld', 'true')

@@ -7481,7 +7481,7 @@ html.dark .about-ecosystem-flow circle {
 
 .our-products-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 1.25rem;
   align-items: stretch;
 }
@@ -7515,6 +7515,11 @@ html.dark .about-ecosystem-flow circle {
 .our-product-card--air-motion-ai {
   --product-accent: #22d3ee;
   background: linear-gradient(155deg, var(--card), color-mix(in srgb, #2563eb 9%, var(--card)));
+}
+
+.our-product-card--air-business {
+  --product-accent: #2563eb;
+  background: linear-gradient(155deg, var(--card), color-mix(in srgb, #22c55e 8%, var(--card)));
 }
 
 .our-product-card--night-shift-3am {
@@ -7708,7 +7713,8 @@ html.dark .our-product-status.is-development {
 }
 
 .our-product-card--tech-tools .our-product-card-actions,
-.our-product-card--air-motion-ai .our-product-card-actions {
+.our-product-card--air-motion-ai .our-product-card-actions,
+.our-product-card--air-business .our-product-card-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
 }
@@ -7769,6 +7775,7 @@ html.dark .our-product-status.is-development {
   background: #fff;
 }
 
+.our-product-card--air-business .our-product-card-logo,
 .our-product-detail--air-motion-ai .our-product-detail-logo,
 .our-product-detail--night-shift-3am .our-product-detail-logo {
   background: #090d18;
@@ -7904,6 +7911,97 @@ html.dark .our-product-status.is-development {
   display: flex;
   margin-top: 1.25rem;
   gap: 0.75rem;
+}
+
+.our-product-release-summary {
+  display: flex;
+  margin-top: 1.25rem;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.our-product-release-summary div {
+  display: flex;
+  min-width: 150px;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 0.85rem 1rem;
+  background: color-mix(in srgb, var(--card) 92%, var(--accent));
+}
+
+.our-product-release-summary span {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.our-product-language-section,
+.our-product-download-section,
+.our-product-install-section,
+.our-product-support-section {
+  margin: 1.25rem 0 3.5rem;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--card);
+}
+
+.our-product-language-section,
+.our-product-install-section {
+  padding: 2rem;
+}
+
+.our-product-language-section h2,
+.our-product-download-section h2,
+.our-product-install-section h2 {
+  margin: 0 0 1.25rem;
+  font-size: clamp(1.6rem, 3vw, 2.5rem);
+}
+
+.our-product-language-list {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.our-product-language-list span {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.65rem 1rem;
+  font-weight: 700;
+}
+
+.our-product-download-section {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2rem;
+  padding: 2rem;
+}
+
+.our-product-download-section details {
+  max-width: 720px;
+  margin-top: 0.75rem;
+}
+
+.our-product-download-section code {
+  display: block;
+  overflow-wrap: anywhere;
+  margin-top: 0.5rem;
+  color: var(--muted);
+}
+
+.our-product-install-section ol {
+  margin: 0;
+  padding-left: 1.25rem;
+  line-height: 1.8;
+}
+
+.our-product-support-section {
+  display: flex;
+  justify-content: center;
+  gap: 1.5rem;
+  padding: 1.25rem;
+  flex-wrap: wrap;
 }
 
 .our-product-stats div {

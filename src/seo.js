@@ -58,7 +58,12 @@ const routeMetadata = {
   },
   '/products': {
     title: 'Our Products | Tech in Air',
-    description: 'Explore Tech Tools, Air Motion AI and Night Shift: 3 AM from Tech in Air.',
+    description: 'Explore Tech Tools, Air Motion AI, Air Business and Night Shift: 3 AM from Tech in Air.',
+  },
+  '/products/air-business': {
+    title: 'Air Business | Android Business Management App',
+    description: 'Download Air Business, the Android business management and billing app from Tech in Air.',
+    image: `${SITE_URL}/Images/our-products/air-business-logo.png`,
   },
   '/products/tech-tools': {
     title: 'Tech Tools | 320 Online Tools by Tech in Air',

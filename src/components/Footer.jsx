@@ -66,6 +66,7 @@ export default function Footer(){
           <ul>
             <li><Link to="/products/tech-tools">Tech Tools</Link></li>
             <li><Link to="/products/air-motion-ai">Air Motion AI</Link></li>
+            <li><Link to="/products/air-business">Air Business</Link></li>
             <li><Link to="/products/night-shift-3am">Night Shift: 3 AM</Link></li>
           </ul>
         </div>

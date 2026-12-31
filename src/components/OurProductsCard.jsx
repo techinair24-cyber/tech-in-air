@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { motion, useReducedMotion } from 'framer-motion'
-import { ArrowRight, ExternalLink } from 'lucide-react'
+import { ArrowRight, Download, ExternalLink } from 'lucide-react'
 import ProductLogo from './ProductLogo'
 
 export default function OurProductsCard({ product, index = 0, compact = false }) {
@@ -32,6 +32,16 @@ export default function OurProductsCard({ product, index = 0, compact = false })
         <p className="our-product-description">{product.shortDescription}</p>
       </div>
       <div className="our-product-card-actions">
+        {product.id === 'air-business' && product.release?.apkDownloadUrl ? (
+          <a
+            href={product.release.apkDownloadUrl}
+            download="Air-Business.apk"
+            className="our-product-primary-action"
+            type="application/vnd.android.package-archive"
+          >
+            Download App <Download size={16} aria-hidden="true" />
+          </a>
+        ) : null}
         {(product.externalLaunchEnabled && product.officialWebsiteUrl) ? (
           <a
             href={product.officialWebsiteUrl}
@@ -44,7 +54,7 @@ export default function OurProductsCard({ product, index = 0, compact = false })
         ) : null}
         <Link
           to={`/products/${product.slug}`}
-          className={(product.id === 'tech-tools' || product.id === 'air-motion-ai') ? 'our-product-secondary-action' : 'our-product-primary-action'}
+          className={(product.id === 'tech-tools' || product.id === 'air-motion-ai' || product.id === 'air-business') ? 'our-product-secondary-action' : 'our-product-primary-action'}
         >
           {product.id === 'tech-tools' || product.id === 'air-motion-ai'
             ? 'Learn More'

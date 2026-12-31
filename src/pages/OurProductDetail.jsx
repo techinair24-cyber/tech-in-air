@@ -1,6 +1,6 @@
 import { Link, useParams } from 'react-router-dom'
 import { motion, useReducedMotion } from 'framer-motion'
-import { ArrowLeft, ArrowRight, ExternalLink } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Download, ExternalLink } from 'lucide-react'
 import { getOurProductBySlug, ourProducts } from '../data/ourProducts'
 import ProductLogo from '../components/ProductLogo'
 import NotFoundPage from './NotFound'
@@ -61,8 +61,24 @@ export default function OurProductDetail() {
                 <div><strong>{product.categoryCount}</strong><span>Categories</span></div>
               </div>
             )}
+            {product.id === 'air-business' && product.release && (
+              <div className="our-product-release-summary" aria-label="Air Business release information">
+                <div><strong>Version {product.release.versionName}</strong><span>Android {product.release.minSdkVersion}+</span></div>
+                <div><strong>{(product.release.fileSizeBytes / 1024 / 1024).toFixed(1)} MB</strong><span>APK file size</span></div>
+              </div>
+            )}
 
             <div className="our-product-detail-actions">
+              {product.id === 'air-business' && product.release?.apkDownloadUrl ? (
+                <a
+                  href={product.release.apkDownloadUrl}
+                  download="Air-Business.apk"
+                  className="our-product-primary-action"
+                  type="application/vnd.android.package-archive"
+                >
+                  Download for Android <Download size={17} aria-hidden="true" />
+                </a>
+              ) : null}
               {(product.externalLaunchEnabled && product.officialWebsiteUrl) ? (
                 <a href={product.officialWebsiteUrl} target="_blank" rel="noopener noreferrer" className="our-product-primary-action">
                   {product.id === 'tech-tools' ? 'Visit Tech Tools' : 'Launch Air Motion AI'} <ExternalLink size={17} aria-hidden="true" />
@@ -90,6 +106,59 @@ export default function OurProductDetail() {
             ))}
           </div>
         </section>
+
+        {product.id === 'air-business' && product.release && (
+          <>
+            <section className="our-product-language-section" aria-labelledby="language-heading">
+              <p className="our-products-eyebrow">LANGUAGE SUPPORT</p>
+              <h2 id="language-heading">Use Air Business in your preferred language</h2>
+              <div className="our-product-language-list" aria-label="Supported languages">
+                <span>English</span>
+                <span>ಕನ್ನಡ</span>
+                <span>हिन्दी</span>
+              </div>
+            </section>
+
+            <section className="our-product-download-section" aria-labelledby="download-heading">
+              <div>
+                <p className="our-products-eyebrow">ANDROID DOWNLOAD</p>
+                <h2 id="download-heading">Download the latest Air Business release</h2>
+                <p>Version {product.release.versionName} · Android {product.release.minAndroidVersion} or later · {(product.release.fileSizeBytes / 1024 / 1024).toFixed(1)} MB</p>
+                <p>Release date: {product.release.releaseDate || 'Pending verification'}</p>
+                <details>
+                  <summary>SHA-256 checksum</summary>
+                  <code>{product.release.sha256}</code>
+                </details>
+              </div>
+              <a
+                href={product.release.apkDownloadUrl}
+                download="Air-Business.apk"
+                className="our-product-primary-action"
+                type="application/vnd.android.package-archive"
+              >
+                Download for Android <Download size={17} aria-hidden="true" />
+              </a>
+            </section>
+
+            <section className="our-product-install-section" aria-labelledby="install-heading">
+              <p className="our-products-eyebrow">INSTALLATION</p>
+              <h2 id="install-heading">How to install the APK</h2>
+              <ol>
+                <li>Download <strong>Air-Business.apk</strong> in Chrome or another Android browser.</li>
+                <li>Open the downloaded file from the browser or your file manager.</li>
+                <li>If prompted, authorize installation from the browser or file manager.</li>
+                <li>Review the app permissions and complete the installation.</li>
+              </ol>
+              <p>Only allow installation from sources you explicitly recognize. Keep Play Protect and other device security protections enabled.</p>
+            </section>
+
+            <section className="our-product-support-section" aria-label="Privacy and support">
+              <Link to={product.privacyUrl}>Privacy Policy</Link>
+              <Link to={product.termsUrl}>Terms and Conditions</Link>
+              <Link to={product.supportUrl}>Contact Support</Link>
+            </section>
+          </>
+        )}
 
         {product.pricing && (
           <section className="our-product-pricing-section" aria-labelledby="pricing-heading">
