@@ -23,15 +23,15 @@ function FireworksCanvas() {
     let height = 0
     let visible = true
     let frameId = 0
-    let nextBurst = performance.now() + 450
+    let nextBurst = performance.now() + 650
     let nextFountain = 0
-    let nextConfetti = 0
+    let nextSparkle = 0
     let lastTime = performance.now()
     let particles = []
 
     const resize = () => {
       const bounds = canvas.getBoundingClientRect()
-      const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5)
+      const pixelRatio = Math.min(window.devicePixelRatio || 1, width < 620 ? 1.2 : 1.5)
       width = bounds.width
       height = bounds.height
       canvas.width = Math.round(width * pixelRatio)
@@ -54,10 +54,10 @@ function FireworksCanvas() {
 
     const addBurst = (rocket) => {
       const palette = palettes[rocket.palette]
-      const count = width < 620 ? 32 : 48
+      const count = width < 620 ? 18 : 30
       for (let index = 0; index < count; index += 1) {
         const angle = (Math.PI * 2 * index) / count + randomBetween(-0.04, 0.04)
-        const speed = randomBetween(1.1, 3)
+        const speed = randomBetween(0.9, 2.6)
         particles.push({
           kind: 'spark',
           x: rocket.targetX,
@@ -67,70 +67,91 @@ function FireworksCanvas() {
           drag: 0.986,
           gravity: 0.035,
           life: 0,
-          maxLife: randomBetween(900, 1400),
+          maxLife: randomBetween(1000, 1550),
           color: palette[index % palette.length],
           size: randomBetween(1, 1.8),
+        })
+      }
+
+      for (let index = 0; index < 4; index += 1) {
+        particles.push({
+          kind: 'reflection',
+          x: rocket.targetX + randomBetween(-24, 24),
+          y: height * randomBetween(0.88, 0.96),
+          vx: randomBetween(-0.25, 0.25),
+          life: 0,
+          maxLife: randomBetween(650, 1000),
+          color: palette[index % palette.length],
+          size: randomBetween(7, 20),
         })
       }
     }
 
     const addFountains = () => {
       for (const side of [0, 1]) {
-        const x = width * (side === 0 ? randomBetween(0.055, 0.12) : randomBetween(0.88, 0.945))
-        for (let index = 0; index < 3; index += 1) {
+        const x = width * (side === 0 ? randomBetween(0.07, 0.14) : randomBetween(0.86, 0.93))
+        for (let index = 0; index < 2; index += 1) {
           particles.push({
             kind: 'spark',
             x,
             y: height * 0.97,
-            vx: randomBetween(-0.9, 0.9),
-            vy: -randomBetween(1.8, 3.8),
+            vx: randomBetween(-0.65, 0.65),
+            vy: -randomBetween(1.7, 3.1),
             drag: 0.978,
             gravity: 0.055,
             life: 0,
-            maxLife: randomBetween(420, 760),
+            maxLife: randomBetween(420, 700),
             color: index === 1 ? '#fff0bf' : '#d9ad55',
-            size: randomBetween(1, 1.6),
+            size: randomBetween(0.9, 1.4),
           })
         }
       }
     }
 
-    const addConfetti = () => {
+    const addTwinkle = () => {
       const leftSide = Math.random() < 0.5
       particles.push({
-        kind: 'confetti',
-        x: width * (leftSide ? randomBetween(0.04, 0.18) : randomBetween(0.82, 0.96)),
-        y: randomBetween(-10, 0),
-        vx: randomBetween(-0.3, 0.3),
-        vy: randomBetween(0.25, 0.7),
-        rotation: randomBetween(0, Math.PI),
-        rotationSpeed: randomBetween(-0.025, 0.025),
+        kind: 'twinkle',
+        x: width * (leftSide ? randomBetween(0.04, 0.27) : randomBetween(0.73, 0.96)),
+        y: height * randomBetween(0.14, 0.78),
+        vx: randomBetween(-0.08, 0.08),
+        vy: randomBetween(-0.12, 0.12),
         life: 0,
-        maxLife: randomBetween(2200, 3400),
-        color: Math.random() < 0.75 ? '#d6b15f' : '#96aecb',
-        size: randomBetween(1.5, 2.5),
+        maxLife: randomBetween(850, 1350),
+        color: Math.random() < 0.72 ? '#f1d18b' : '#b9d8ff',
+        size: randomBetween(0.8, 1.4),
       })
+    }
+
+    const choosePalette = () => {
+      const choice = Math.random()
+      if (choice < 0.56) return 0
+      if (choice < 0.86) return 1
+      if (choice < 0.95) return 2
+      return 3
     }
 
     const scheduleEffects = (now) => {
       if (now >= nextBurst) {
-        const leftX = width * randomBetween(0.17, 0.25)
-        const rightX = width * randomBetween(0.75, 0.83)
-        const leftY = height * randomBetween(0.17, 0.43)
-        const rightY = height * randomBetween(0.18, 0.4)
-        addRocket(leftX, leftY, Math.floor(Math.random() * palettes.length))
-        if (Math.random() > 0.18) addRocket(rightX, rightY, Math.floor(Math.random() * palettes.length))
-        nextBurst = now + randomBetween(1900, 2800)
+        const firstSide = Math.random() < 0.5 ? 0 : 1
+        const firstX = width * (firstSide === 0 ? randomBetween(0.12, 0.24) : randomBetween(0.76, 0.88))
+        addRocket(firstX, height * randomBetween(0.16, 0.43), choosePalette())
+
+        if (Math.random() < 0.18) {
+          const otherX = width * (firstSide === 0 ? randomBetween(0.76, 0.88) : randomBetween(0.12, 0.24))
+          addRocket(otherX, height * randomBetween(0.2, 0.42), choosePalette())
+        }
+        nextBurst = now + randomBetween(2800, 3900)
       }
 
       if (now >= nextFountain) {
         addFountains()
-        nextFountain = now + 250
+        nextFountain = now + 430
       }
 
-      if (now >= nextConfetti) {
-        addConfetti()
-        nextConfetti = now + randomBetween(550, 950)
+      if (now >= nextSparkle) {
+        addTwinkle()
+        nextSparkle = now + randomBetween(700, 1250)
       }
     }
 
@@ -154,11 +175,11 @@ function FireworksCanvas() {
           particle.vy += 0.045 * delta
 
           context.beginPath()
-          context.moveTo(particle.x, particle.y + 13)
-          context.lineTo(particle.x - particle.vx * 9, particle.y - 2)
+          context.moveTo(particle.x, particle.y + 16)
+          context.lineTo(particle.x - particle.vx * 12, particle.y - 4)
           context.strokeStyle = palettes[particle.palette][1]
-          context.globalAlpha = 0.58
-          context.lineWidth = 1.1
+          context.globalAlpha = 0.48
+          context.lineWidth = 1
           context.stroke()
           context.globalAlpha = 1
 
@@ -170,32 +191,41 @@ function FireworksCanvas() {
           continue
         }
 
+        if (particle.kind === 'reflection') {
+          particle.life += delta * 16.67
+          particle.x += particle.vx * delta
+          const shimmer = 0.08 + Math.abs(Math.sin(particle.life / 125)) * 0.12
+          context.globalAlpha = Math.max(0, 1 - particle.life / particle.maxLife) * shimmer
+          context.fillStyle = particle.color
+          context.fillRect(particle.x, particle.y, particle.size, 1)
+          context.globalAlpha = 1
+          if (particle.life < particle.maxLife) remaining.push(particle)
+          continue
+        }
+
         particle.life += delta * 16.67
         particle.x += particle.vx * delta
         particle.y += particle.vy * delta
         particle.vx *= particle.drag ?? 0.99
-        particle.vy = particle.vy * (particle.drag ?? 0.99) + (particle.gravity ?? 0.01) * delta
+        if (particle.kind === 'spark') {
+          particle.vy = particle.vy * particle.drag + particle.gravity * delta
+        }
         const opacity = Math.max(0, 1 - particle.life / particle.maxLife)
 
-        context.globalAlpha = opacity * (particle.kind === 'confetti' ? 0.58 : 1)
+        context.globalAlpha = opacity * (
+          particle.kind === 'twinkle'
+            ? 0.2 + Math.abs(Math.sin(particle.life / 115)) * 0.55
+            : 1
+        )
         context.fillStyle = particle.color
-        if (particle.kind === 'confetti') {
-          particle.rotation += particle.rotationSpeed * delta
-          context.save()
-          context.translate(particle.x, particle.y)
-          context.rotate(particle.rotation)
-          context.fillRect(-particle.size, -particle.size / 2, particle.size * 2, particle.size)
-          context.restore()
-        } else {
-          context.beginPath()
-          context.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2)
-          context.fill()
-        }
+        context.beginPath()
+        context.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2)
+        context.fill()
         context.globalAlpha = 1
         if (particle.life < particle.maxLife) remaining.push(particle)
       }
 
-      particles = remaining.length > 260 ? remaining.slice(-260) : remaining
+      particles = remaining.length > 180 ? remaining.slice(-180) : remaining
       frameId = requestAnimationFrame(animate)
     }
 
@@ -231,7 +261,13 @@ export default function NewYearEdition() {
 
   return (
     <section className="new-year-banner" aria-label="Happy New Year 2027 from Tech In Air">
-      <div className="new-year-banner-artwork" aria-hidden="true" />
+      <img
+        className="new-year-banner-artwork"
+        src="/Images/new-year-2027-banner.webp"
+        alt=""
+        fetchPriority="high"
+        decoding="async"
+      />
       <FireworksCanvas />
       <div className="new-year-banner-copy">
         <h1>Happy New Year <span>2027</span></h1>
