@@ -1,3 +1,5 @@
+export const AIR_BUSINESS_APK_DOWNLOAD_URL = 'https://github.com/techinair24-cyber/air-business-releases/releases/latest/download/Air-Business.apk'
+
 export const ourProducts = [
   {
     id: 'tech-tools',
@@ -148,10 +150,10 @@ export const ourProducts = [
       applicationName: 'Air Business',
       platform: 'Android',
       versionName: '1.0.0',
-      apkDownloadUrl: null,
-      fileSizeBytes: 102160201,
+      apkDownloadUrl: AIR_BUSINESS_APK_DOWNLOAD_URL,
+      fileSizeBytes: 75245178,
       minAndroidVersion: 'Android 8.0 and above',
-      sha256: '26EF78AA042B5187C89AC0A68B3DDE173A33E1C73DB589C7AAC435B7D2DD69C6',
+      sha256: '64704D93A14C86C92074BA37CC8A1372E2343594FB0B9B0D4B5D0D8028AFCFCD',
     },
     privacyUrl: '/privacy-policy',
     termsUrl: '/terms-and-conditions',

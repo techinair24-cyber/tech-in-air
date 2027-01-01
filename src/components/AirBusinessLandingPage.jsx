@@ -21,7 +21,7 @@ function ReleaseDetails({ release }) {
     <dl className="air-business-release-details">
       <div>
         <dt>Version</dt>
-        <dd>{release.versionName}</dd>
+        <dd>v{release.versionName}</dd>
       </div>
       <div>
         <dt>App size</dt>

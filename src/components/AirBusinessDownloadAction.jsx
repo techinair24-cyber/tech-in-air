@@ -11,6 +11,7 @@ export default function AirBusinessDownloadAction({ product, className }) {
         <a
           href={downloadUrl}
           download="Air-Business.apk"
+          type="application/vnd.android.package-archive"
           className={className}
         >
           {label} <Download size={16} aria-hidden="true" />
