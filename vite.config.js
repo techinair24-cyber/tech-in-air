@@ -1,6 +1,6 @@
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { cp, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import process from 'node:process'
 import { getPublicSeoPaths, getSeoMetadata, renderSeoHead } from './src/seo.js'
@@ -37,6 +37,12 @@ function routeSeoPages() {
         await mkdir(dirname(routeFile), { recursive: true })
         await writeFile(routeFile, html)
       }
+
+      // Vite copies only one of the case-distinct public directories.
+      await cp(resolve(process.cwd(), 'public'), outputDirectory, {
+        recursive: true,
+        force: false,
+      })
     },
   }
 }

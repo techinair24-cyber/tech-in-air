@@ -46,8 +46,7 @@ import CustomerSecurity from './pages/CustomerSecurity'
 import ClaimPreviousOrder from './pages/ClaimPreviousOrder'
 import CustomerReceipt from './pages/CustomerReceipt'
 import ProtectedRoute from './components/ProtectedRoute'
-import NewYearEdition, { NewYearGreetingBanner } from './components/NewYearEdition'
-import { seasonalConfig } from './data/seasonalConfig'
+import NewYearEdition from './components/NewYearEdition'
 import OurProducts from './pages/OurProducts'
 import OurProductDetail from './pages/OurProductDetail'
 
@@ -83,19 +82,14 @@ export default function App() {
   }, [])
 
   return (
-    <div className={`public-site min-h-screen bg-[var(--bg)] text-[var(--foreground)] transition-colors duration-200${seasonalConfig.enabled ? ' new-year-edition-active' : ''}`}>
-      <NewYearEdition suppressParticles={location.pathname === '/about'} />
+    <div className="public-site min-h-screen bg-[var(--bg)] text-[var(--foreground)] transition-colors duration-200">
       <OpeningAnimation />
       <WishlistHeartBurst />
       <SeoMetadata />
       <Navbar />
 
       <main className="pt-24 md:pt-28">
-        {seasonalConfig.enabled && location.pathname === '/' && (
-          <div className="new-year-home-banner">
-            <NewYearGreetingBanner />
-          </div>
-        )}
+        {location.pathname === '/' && <NewYearEdition />}
         <PublicAnnouncementBanner />
         <PublicOfferBanner />
 
