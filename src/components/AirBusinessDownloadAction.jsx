@@ -5,22 +5,26 @@ export default function AirBusinessDownloadAction({ product, className }) {
   const label = downloadAction?.label || 'Download APK'
   const downloadUrl = product.release?.apkDownloadUrl
 
-  if (!downloadUrl) {
-    return (
-      <span className={`${className} is-unavailable`} aria-disabled="true">
-        {label} unavailable
-      </span>
-    )
-  }
-
   return (
-    <a
-      href={downloadUrl}
-      download="Air-Business.apk"
-      type="application/vnd.android.package-archive"
-      className={className}
-    >
-      {label} <Download size={16} aria-hidden="true" />
-    </a>
+    <div className={`air-business-download-control${downloadUrl ? '' : ' is-unavailable'}`}>
+      {downloadUrl ? (
+        <a
+          href={downloadUrl}
+          download="Air-Business.apk"
+          className={className}
+        >
+          {label} <Download size={16} aria-hidden="true" />
+        </a>
+      ) : (
+        <>
+          <button type="button" disabled className={`${className} is-unavailable`}>
+            {label} <Download size={16} aria-hidden="true" />
+          </button>
+          <span className="air-business-download-status" role="status">
+            Download temporarily unavailable
+          </span>
+        </>
+      )}
+    </div>
   )
 }

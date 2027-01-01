@@ -84,7 +84,7 @@
 .air-business-tagline {
   margin: 0.65rem 0 0;
   color: #f0d798;
-  font-size: clamp(1.35rem, 2.5vw, 1.65rem);
+  font-size: clamp(1rem, 1.5vw, 1.125rem);
   font-weight: 600;
   line-height: 1.35;
 }
@@ -192,6 +192,23 @@
 .air-business-button.is-unavailable {
   cursor: not-allowed;
   opacity: 0.62;
+}
+
+.air-business-download-control {
+  display: grid;
+  justify-items: start;
+  gap: 0.32rem;
+}
+
+.air-business-download-control.is-unavailable .air-business-button {
+  cursor: not-allowed;
+}
+
+.air-business-download-status {
+  color: var(--muted, #637187);
+  font-size: 0.76rem;
+  font-weight: 500;
+  line-height: 1.35;
 }
 
 .air-business-section-heading {
@@ -400,18 +417,11 @@ html.dark .air-business-feature-icon {
   text-underline-offset: 3px;
 }
 
-.our-product-card--air-business .our-product-card-actions .is-unavailable {
-  display: inline-flex;
-  min-height: 44px;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 0.65rem 0.9rem;
-  color: var(--muted);
-  font-size: 0.88rem;
-  font-weight: 600;
-  line-height: 1.35;
+.our-product-card--air-business .air-business-download-control {
+  justify-items: stretch;
+}
+
+.our-product-card--air-business .air-business-download-status {
   text-align: center;
 }
 
@@ -452,7 +462,13 @@ html.dark .air-business-feature-icon {
   }
 
   .air-business-hero-content h1 {
-    font-size: clamp(2.5rem, 10vw, 3rem);
+    font-size: clamp(1.75rem, 5.5vw, 2.125rem);
+  }
+
+  .air-business-section-heading h2,
+  .air-business-language h2,
+  .air-business-download-copy h2 {
+    font-size: clamp(1.5rem, 6.5vw, 1.75rem);
   }
 
   .air-business-intro {

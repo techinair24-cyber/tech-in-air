@@ -58,25 +58,27 @@ const routeMetadata = {
   },
   '/products': {
     title: 'Our Products | Tech in Air',
-    description: 'Explore Tech Tools, Air Motion AI, Air Business and Night Shift: 3 AM from Tech in Air.',
+    description: 'Explore Tech Tools, Air Motion AI, Air Business and Night Shift 3AM from Tech in Air.',
   },
   '/products/air-business': {
     title: 'Air Business | Android Business Management App',
-    description: 'Download Air Business, the Android business management and billing app from Tech in Air.',
+    description: 'Air Business is an Android app for managing billing, inventory, customers and everyday business operations.',
     image: `${SITE_URL}/Images/our-products/air-business-logo.png`,
   },
   '/products/tech-tools': {
     title: 'Tech Tools | 320 Online Tools by Tech in Air',
-    description: 'Explore 320 Tech Tools across 12 categories, including PDF, image, document, media, developer, education, business, banking, stock, SEO, health and utility tools.',
+    description: 'Explore 320 Tech Tools across 12 categories for PDF, image, document, media, developer, education, business, banking, stock, SEO, health and everyday utility tasks.',
     image: `${SITE_URL}/Images/our-products/tech-tools-logo.png`,
   },
   '/products/air-motion-ai': {
     title: 'Air Motion AI | Launched AI Creative Media Platform',
-    description: 'Launch Air Motion AI for Text-to-Image, Video Merge and authorized image and video editing with Watermark Utility.',
+    description: 'Create images with Text-to-Image, combine clips with Video Merge, and add or edit watermarks on media you are authorized to use.',
+    image: `${SITE_URL}/Images/our-products/air-motion-ai-logo.webp`,
   },
   '/products/night-shift-3am': {
-    title: 'Night Shift: 3 AM | Tech in Air',
-    description: 'Discover Night Shift: 3 AM, an upcoming atmospheric horror survival game by Tech in Air.',
+    title: 'Night Shift 3AM | Psychological Horror Game by Tech In Air',
+    description: 'Explore Night Shift 3AM, a psychological horror game in development for Android at Blackwood Research Centre.',
+    image: `${SITE_URL}/Images/our-products/night-shift-3am-logo.webp`,
   },
   '/process': {
     title: 'Tech in Air Project Process | From Idea to Implementation',
@@ -148,6 +150,15 @@ export function renderSeoHead(metadata) {
   const description = escapeHtml(metadata.description)
   const url = escapeHtml(metadata.url)
   const image = escapeHtml(metadata.image)
+  const imageAlt = metadata.image.includes('tech-tools-logo')
+    ? 'Tech Tools official logo'
+    : metadata.image.includes('air-motion-ai-logo')
+      ? 'Air Motion AI official logo'
+      : metadata.image.includes('air-business-logo')
+        ? 'Air Business official logo'
+        : metadata.image.includes('night-shift-3am-logo')
+          ? 'Night Shift 3AM official game logo'
+          : 'Tech in Air logo'
 
   const tags = [
     `<title>${title}</title>`,
@@ -159,12 +170,12 @@ export function renderSeoHead(metadata) {
     '<meta property="og:site_name" content="Tech in Air" />',
     `<meta property="og:url" content="${url}" />`,
     `<meta property="og:image" content="${image}" />`,
-    `<meta property="og:image:alt" content="${image.includes('tech-tools-logo') ? 'Tech Tools official logo' : 'Tech in Air logo'}" />`,
+    `<meta property="og:image:alt" content="${imageAlt}" />`,
     '<meta name="twitter:card" content="summary_large_image" />',
     `<meta name="twitter:title" content="${title}" />`,
     `<meta name="twitter:description" content="${description}" />`,
     `<meta name="twitter:image" content="${image}" />`,
-    `<meta name="twitter:image:alt" content="${image.includes('tech-tools-logo') ? 'Tech Tools official logo' : 'Tech in Air logo'}" />`,
+    `<meta name="twitter:image:alt" content="${imageAlt}" />`,
   ]
 
   if (metadata.url.endsWith('/about')) {

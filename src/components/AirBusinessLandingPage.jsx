@@ -109,7 +109,6 @@ export default function AirBusinessLandingPage({ product }) {
           <p>Start managing your business from your Android smartphone.</p>
         </div>
         <div className="air-business-download-action">
-          <ReleaseDetails release={release} />
           <AirBusinessDownloadAction
             product={product}
             className="air-business-button air-business-button--primary"

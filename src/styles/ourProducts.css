@@ -14,7 +14,7 @@
 
 .our-products-hero-inner {
   display: grid;
-  min-height: 470px;
+  min-height: 380px;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
   gap: 2rem;
@@ -106,7 +106,7 @@
   position: relative;
   display: flex;
   min-width: 0;
-  min-height: 580px;
+  min-height: 610px;
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--border);
@@ -124,21 +124,25 @@
 
 .our-product-card--tech-tools {
   --product-accent: #db2777;
+  --primary-button-bg: #7c3aed;
   background: linear-gradient(155deg, var(--card), color-mix(in srgb, #f97316 7%, var(--card)));
 }
 
 .our-product-card--air-motion-ai {
   --product-accent: #22d3ee;
+  --primary-button-bg: #0e7490;
   background: linear-gradient(155deg, var(--card), color-mix(in srgb, #2563eb 9%, var(--card)));
 }
 
 .our-product-card--air-business {
-  --product-accent: #2563eb;
-  background: linear-gradient(155deg, var(--card), color-mix(in srgb, #22c55e 8%, var(--card)));
+  --product-accent: #d8b56b;
+  --primary-button-bg: #102b50;
+  background: linear-gradient(155deg, var(--card), color-mix(in srgb, #d8b56b 8%, var(--card)));
 }
 
 .our-product-card--night-shift-3am {
   --product-accent: #991b1b;
+  --primary-button-bg: #991b1b;
   background: linear-gradient(155deg, var(--card), color-mix(in srgb, #991b1b 8%, var(--card)));
 }
 
@@ -157,7 +161,7 @@
 
 .our-product-card-logo {
   display: grid;
-  height: 230px;
+  height: 180px;
   place-items: center;
   padding: 1.25rem;
   border-bottom: 1px solid var(--border);
@@ -173,25 +177,29 @@
   background: #fff;
 }
 
-.our-product-card--tech-tools .product-logo,
-.our-product-detail--tech-tools .product-logo,
+.our-product-card--air-business .our-product-card-logo {
+  background: #fff;
+}
+
 .about-premium-product-card[src] {
   border-radius: 50%;
   background: #fff;
   object-fit: contain;
 }
 
-.our-product-card--tech-tools .product-logo {
-  width: 190px;
-  height: 190px;
-  max-height: 190px;
-  border: 1px solid rgba(15, 23, 42, 0.08);
-}
-
 .product-logo {
   display: block;
   width: 100%;
-  max-height: 190px;
+  max-height: 160px;
+  object-fit: contain;
+}
+
+.our-product-card-logo .product-logo {
+  width: min(100%, 160px);
+  height: 160px;
+  max-height: none;
+  border-radius: 0;
+  background: transparent;
   object-fit: contain;
 }
 
@@ -229,6 +237,24 @@
   text-transform: uppercase;
 }
 
+.our-product-card-meta {
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+.our-product-card-meta > span:first-child {
+  min-width: 0;
+  flex: 1 1 110px;
+}
+
+.our-product-card-badges {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.3rem;
+}
+
 .our-product-status {
   flex: none;
   border-radius: 999px;
@@ -237,6 +263,25 @@
   line-height: 1;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+}
+
+.our-product-status.is-coming-soon {
+  border: 1px solid rgba(180, 74, 83, 0.24);
+  background: rgba(180, 74, 83, 0.08);
+  color: #a33540;
+}
+
+.our-product-card--night-shift-3am .our-product-status.is-development {
+  background: rgba(153, 27, 27, 0.1);
+  color: #991b1b;
+}
+
+html.dark .our-product-card--night-shift-3am .our-product-status.is-development {
+  color: #f0a3a9;
+}
+
+html.dark .our-product-status.is-coming-soon {
+  color: #f0a3a9;
 }
 
 .our-product-status.is-launched {
@@ -283,9 +328,11 @@ html.dark .our-product-status.is-development {
 
 .our-product-card-actions {
   display: flex;
-  min-height: 74px;
-  align-items: center;
-  gap: 0.65rem;
+  min-height: 96px;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-end;
+  gap: 0.55rem;
   padding: 0 1.35rem 1.35rem;
 }
 
@@ -293,6 +340,7 @@ html.dark .our-product-status.is-development {
 .our-product-secondary-action {
   display: inline-flex;
   min-height: 44px;
+  min-width: 0;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
@@ -300,7 +348,9 @@ html.dark .our-product-status.is-development {
   padding: 0.65rem 0.9rem;
   font-size: 0.82rem;
   font-weight: 800;
+  line-height: 1.2;
   text-decoration: none;
+  white-space: nowrap;
   transition: transform 180ms ease, background 180ms ease, border-color 180ms ease;
 }
 
@@ -327,15 +377,15 @@ html.dark .our-product-status.is-development {
   outline-offset: 3px;
 }
 
-.our-product-card--tech-tools .our-product-card-actions,
-.our-product-card--air-motion-ai .our-product-card-actions,
-.our-product-card--air-business .our-product-card-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+.our-product-primary-action:disabled,
+.our-product-secondary-action:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+  transform: none;
 }
 
 .our-product-card--compact {
-  min-height: 540px;
+  min-height: 610px;
 }
 
 .our-product-detail {
@@ -818,10 +868,6 @@ html.dark .our-product-status.is-development {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .our-products-grid--home .our-product-card:last-child {
-    grid-column: 1 / -1;
-  }
-
   .our-product-detail-hero {
     grid-template-columns: 0.78fr 1.22fr;
   }
@@ -856,27 +902,22 @@ html.dark .our-product-status.is-development {
     grid-template-columns: 1fr;
   }
 
-  .our-products-grid--home .our-product-card:last-child {
-    grid-column: auto;
-  }
-
-  .our-product-card,
-  .our-product-card--compact {
-    min-height: 0;
-  }
-
   .our-product-card-logo {
-    height: 210px;
+    height: 190px;
   }
 
   .our-product-card-actions,
   .our-product-card--tech-tools .our-product-card-actions,
-  .our-product-card--air-motion-ai .our-product-card-actions {
-    display: grid;
-    grid-template-columns: 1fr;
+  .our-product-card--air-motion-ai .our-product-card-actions,
+  .our-product-card--air-business .our-product-card-actions,
+  .our-product-card--night-shift-3am .our-product-card-actions {
+    display: flex;
+    flex-direction: column;
   }
 
-  .our-product-card-actions a {
+  .our-product-card-actions a,
+  .our-product-card-actions button,
+  .our-product-card-actions .air-business-download-control {
     width: 100%;
   }
 
@@ -892,14 +933,9 @@ html.dark .our-product-status.is-development {
     max-height: 220px;
   }
 
-  .our-product-detail--tech-tools .product-logo {
-    width: 220px;
-    height: 220px;
-  }
-
   .our-product-card--tech-tools .product-logo {
-    width: 180px;
-    height: 180px;
+    width: 160px;
+    height: 160px;
   }
 
   .our-product-detail-copy {
@@ -946,7 +982,7 @@ html.dark .our-product-status.is-development {
 
 .our-products-hero h1,
 .homepage #our-products .section-heading {
-  font-size: 52px;
+  font-size: clamp(2.75rem, 4vw, 3.5rem);
   font-weight: 700;
   line-height: 1.08;
   letter-spacing: normal;
@@ -1000,7 +1036,7 @@ html.dark .our-product-status.is-development {
 .our-product-detail-meta,
 .our-product-brand,
 .our-product-discovery-card p {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   line-height: 1.4;
   letter-spacing: normal;
@@ -1008,7 +1044,7 @@ html.dark .our-product-status.is-development {
 }
 
 .our-product-status {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   line-height: 1.2;
   letter-spacing: normal;
@@ -1030,11 +1066,11 @@ html.dark .our-product-status.is-development {
 }
 
 .our-product-card {
-  min-height: 620px;
+  min-height: 610px;
 }
 
 .our-product-card--compact {
-  min-height: 580px;
+  min-height: 610px;
 }
 
 .our-product-card-copy {
@@ -1075,7 +1111,7 @@ html.dark .our-product-status.is-development {
 @media (max-width: 767px) {
   .our-products-hero h1,
   .homepage #our-products .section-heading {
-    font-size: 36px;
+    font-size: clamp(2rem, 8vw, 2.375rem);
     line-height: 1.1;
   }
 
@@ -1090,7 +1126,7 @@ html.dark .our-product-status.is-development {
   .our-product-card h3,
   .our-product-detail-copy h1,
   .our-product-discovery-card h3 {
-    font-size: 22px;
+    font-size: 23px;
   }
 
   .our-product-tagline,
@@ -1100,7 +1136,7 @@ html.dark .our-product-status.is-development {
 
   .our-product-description,
   .our-product-detail-description {
-    font-size: 14px;
+    font-size: 15px;
   }
 
   .our-product-card,

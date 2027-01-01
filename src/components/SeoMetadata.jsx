@@ -21,6 +21,16 @@ const metaTags = [
   ['name', 'twitter:image:alt'],
 ]
 
+function getSocialImageAlt(pathname) {
+  const productAlts = {
+    '/products/tech-tools': 'Tech Tools official logo',
+    '/products/air-motion-ai': 'Air Motion AI official logo',
+    '/products/air-business': 'Air Business official logo',
+    '/products/night-shift-3am': 'Night Shift 3AM official game logo',
+  }
+  return productAlts[pathname] || 'Tech in Air logo'
+}
+
 function updateMetaTag(attribute, name, content) {
   const matches = document.head.querySelectorAll(`meta[${attribute}="${name}"]`)
   let element = matches[0]
@@ -71,7 +81,7 @@ export default function SeoMetadata() {
         : pathname === '/business-solutions' ? 'business-solutions'
           : ['/contact', '/projects', '/process'].includes(pathname)
             ? pathname.slice(1)
-            : /^(\/business-solutions\/[^/]+|\/projects\/[^/]+|\/admin(?:\/|$)|\/review(?:\/|$))/.test(pathname)
+            : /^(\/products(?:\/|$)|\/business-solutions\/[^/]+|\/projects\/[^/]+|\/admin(?:\/|$)|\/review(?:\/|$))/.test(pathname)
               ? ''
               : pathname.replace(/^\/+|\/+$/g, '')
   const { title: cmsPageTitle, seo } = usePublishedPage(cmsSlug)
@@ -123,12 +133,12 @@ export default function SeoMetadata() {
     updateMetaTag('property', 'og:site_name', 'Tech in Air')
     updateMetaTag('property', 'og:url', metadata.url)
     updateMetaTag('property', 'og:image', metadata.image)
-    updateMetaTag('property', 'og:image:alt', pathname === '/products/tech-tools' ? 'Tech Tools official logo' : pathname === '/products/air-business' ? 'Air Business official logo' : 'Tech in Air logo')
+    updateMetaTag('property', 'og:image:alt', getSocialImageAlt(pathname))
     updateMetaTag('name', 'twitter:card', 'summary_large_image')
     updateMetaTag('name', 'twitter:title', metadata.title)
     updateMetaTag('name', 'twitter:description', metadata.description)
     updateMetaTag('name', 'twitter:image', metadata.image)
-    updateMetaTag('name', 'twitter:image:alt', pathname === '/products/tech-tools' ? 'Tech Tools official logo' : pathname === '/products/air-business' ? 'Air Business official logo' : 'Tech in Air logo')
+    updateMetaTag('name', 'twitter:image:alt', getSocialImageAlt(pathname))
     updateCanonical(metadata.url)
 
     if (pathname === '/about') {
@@ -180,7 +190,7 @@ export default function SeoMetadata() {
             applicationCategory: 'BusinessApplication',
             operatingSystem: 'Android',
             softwareVersion: '1.0.0',
-            description: 'Air Business is an Android business management application for billing, inventory and everyday business operations.',
+            description: 'Air Business is an Android app for managing billing, inventory, customers and everyday business operations.',
             image: `${SITE_URL}/Images/our-products/air-business-logo.png`,
             provider: { '@type': 'Organization', name: 'Tech in Air', url: `${SITE_URL}/` },
           },
@@ -208,7 +218,7 @@ export default function SeoMetadata() {
             alternateName: 'Tech Tools by Tech in Air',
             applicationCategory: 'BusinessApplication',
             operatingSystem: 'Web',
-            description: '320 online tools across 12 categories for PDF, image, document, media, developer, education, business, banking, stock, SEO, health and utility tasks.',
+            description: '320 online tools across 12 categories for PDF, image, document, media, developer, education, business, banking, stock, SEO, health and everyday utility tasks.',
             image: `${SITE_URL}/Images/our-products/tech-tools-logo.png`,
             url: 'https://tech-tools.tech-in-air24.workers.dev/',
             provider: { '@type': 'Organization', name: 'Tech in Air', url: `${SITE_URL}/` },
