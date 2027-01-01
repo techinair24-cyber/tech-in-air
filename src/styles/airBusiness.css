@@ -1,0 +1,522 @@
+.air-business-landing {
+  --air-business-navy: #102b50;
+  --air-business-navy-deep: #0b203b;
+  --air-business-gold: #d8b56b;
+  --air-business-muted: #637187;
+  display: grid;
+  gap: clamp(2.75rem, 6vw, 5.5rem);
+  padding-bottom: 3rem;
+  color: var(--foreground);
+  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  text-rendering: optimizeLegibility;
+}
+
+.air-business-hero {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.78fr) minmax(0, 1.22fr);
+  align-items: center;
+  gap: clamp(2rem, 5vw, 4.5rem);
+  overflow: hidden;
+  border: 1px solid rgba(216, 181, 107, 0.28);
+  border-radius: 28px;
+  padding: clamp(1.5rem, 4vw, 3.5rem);
+  background:
+    radial-gradient(ellipse at 12% 95%, rgba(39, 80, 132, 0.35), transparent 47%),
+    linear-gradient(128deg, var(--air-business-navy-deep), var(--air-business-navy) 58%, #17365e);
+  box-shadow: 0 24px 60px rgba(11, 32, 59, 0.14);
+  color: #fff;
+}
+
+.air-business-hero-logo {
+  display: grid;
+  min-width: 0;
+  min-height: 290px;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 22px;
+  padding: clamp(1.5rem, 4vw, 3rem);
+  background: rgba(255, 255, 255, 0.97);
+}
+
+.air-business-hero-logo .product-logo {
+  width: min(100%, 330px);
+  max-height: 300px;
+  object-fit: contain;
+}
+
+.air-business-hero-logo .product-logo-fallback {
+  color: var(--air-business-navy);
+}
+
+.air-business-hero-content {
+  min-width: 0;
+}
+
+.air-business-hero-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  color: #dce6f3;
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+
+.air-business-launched-badge {
+  border: 1px solid rgba(240, 211, 149, 0.48);
+  border-radius: 999px;
+  padding: 0.4rem 0.78rem;
+  background: rgba(216, 181, 107, 0.12);
+  color: #f1d99f;
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+.air-business-hero-content h1 {
+  margin: 1rem 0 0;
+  color: #fff;
+  font-size: clamp(2.75rem, 5vw, 3.25rem);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.045em;
+}
+
+.air-business-tagline {
+  margin: 0.65rem 0 0;
+  color: #f0d798;
+  font-size: clamp(1.35rem, 2.5vw, 1.65rem);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.air-business-intro {
+  max-width: 620px;
+  margin: 1rem 0 0;
+  color: #e4eaf2;
+  font-size: 1.05rem;
+  line-height: 1.7;
+}
+
+.air-business-release-details {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 1.5rem 0 0;
+}
+
+.air-business-release-details > div {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 0.85rem 1rem;
+  background: color-mix(in srgb, var(--card) 94%, var(--accent));
+}
+
+.air-business-release-details dt {
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.air-business-release-details dd {
+  margin: 0.35rem 0 0;
+  color: var(--foreground);
+  font-size: 1rem;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.air-business-hero .air-business-release-details > div {
+  border-color: rgba(255, 255, 255, 0.17);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.air-business-hero .air-business-release-details dt {
+  color: #c7d3e2;
+}
+
+.air-business-hero .air-business-release-details dd {
+  color: #fff;
+}
+
+.air-business-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  margin-top: 1.5rem;
+}
+
+.air-business-button {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  padding: 0.75rem 1.1rem;
+  font-family: inherit;
+  font-size: 0.96rem;
+  font-weight: 650;
+  line-height: 1.35;
+  text-align: center;
+  text-decoration: none;
+  transition: transform 160ms ease, background-color 160ms ease, border-color 160ms ease;
+}
+
+.air-business-button:hover:not(.is-unavailable) {
+  transform: translateY(-2px);
+}
+
+.air-business-button--primary {
+  background: var(--air-business-gold);
+  color: #10243c;
+}
+
+.air-business-button--primary:hover:not(.is-unavailable) {
+  background: #e5c783;
+}
+
+.air-business-button--secondary {
+  border-color: rgba(255, 255, 255, 0.36);
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff;
+}
+
+.air-business-button--secondary:hover {
+  border-color: rgba(255, 255, 255, 0.7);
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.air-business-button.is-unavailable {
+  cursor: not-allowed;
+  opacity: 0.62;
+}
+
+.air-business-section-heading {
+  max-width: 780px;
+  margin-bottom: 1.7rem;
+}
+
+.air-business-eyebrow {
+  margin: 0 0 0.65rem;
+  color: #a17d38;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+html.dark .air-business-eyebrow {
+  color: #e0c27b;
+}
+
+.air-business-section-heading h2,
+.air-business-language h2,
+.air-business-download-copy h2 {
+  margin: 0;
+  color: var(--foreground);
+  font-size: clamp(1.9rem, 3.5vw, 2.25rem);
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+}
+
+.air-business-feature-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.air-business-feature-card {
+  display: flex;
+  min-height: 150px;
+  align-items: flex-start;
+  gap: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 1.35rem;
+  background: var(--card);
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.035);
+}
+
+.air-business-feature-icon {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid rgba(216, 181, 107, 0.3);
+  border-radius: 14px;
+  background: rgba(216, 181, 107, 0.11);
+  color: var(--air-business-navy);
+}
+
+html.dark .air-business-feature-icon {
+  background: rgba(216, 181, 107, 0.16);
+  color: #f0d798;
+}
+
+.air-business-feature-card h3 {
+  margin: 0;
+  color: var(--foreground);
+  font-size: 1.14rem;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.air-business-feature-card p {
+  margin: 0.5rem 0 0;
+  color: var(--muted);
+  font-size: 0.97rem;
+  font-weight: 400;
+  line-height: 1.6;
+}
+
+.air-business-language {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2rem;
+  border: 1px solid rgba(216, 181, 107, 0.28);
+  border-radius: 20px;
+  padding: clamp(1.5rem, 4vw, 2.5rem);
+  background: linear-gradient(110deg, color-mix(in srgb, var(--card) 96%, #d8b56b), var(--card));
+}
+
+.air-business-language ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.air-business-language li {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.62rem 0.95rem;
+  background: var(--bg);
+  color: var(--foreground);
+  font-size: 0.96rem;
+  font-weight: 550;
+}
+
+.air-business-download-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(310px, 0.85fr);
+  align-items: center;
+  gap: 2rem;
+  border: 1px solid rgba(216, 181, 107, 0.3);
+  border-radius: 24px;
+  padding: clamp(1.5rem, 4vw, 3rem);
+  background:
+    radial-gradient(ellipse at 100% 0%, rgba(216, 181, 107, 0.11), transparent 45%),
+    color-mix(in srgb, var(--card) 96%, var(--accent));
+}
+
+.air-business-download-copy > p:last-child {
+  margin: 0.8rem 0 0;
+  color: var(--muted);
+  font-size: 1.05rem;
+  line-height: 1.65;
+}
+
+.air-business-download-action {
+  display: grid;
+  gap: 1rem;
+}
+
+.air-business-download-action .air-business-button {
+  width: fit-content;
+}
+
+.air-business-install-steps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.air-business-install-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 1.35rem;
+  background: var(--card);
+}
+
+.air-business-install-steps li > span {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 13px;
+  background: var(--air-business-navy);
+  color: #f1d798;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.air-business-install-steps h3 {
+  margin: 0;
+  color: var(--foreground);
+  font-size: 1.1rem;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.air-business-install-steps p {
+  margin: 0.45rem 0 0;
+  color: var(--muted);
+  font-size: 0.96rem;
+  line-height: 1.6;
+}
+
+.air-business-support-links {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+}
+
+.air-business-support-links a {
+  color: var(--muted);
+  font-size: 0.94rem;
+  text-decoration: none;
+}
+
+.air-business-support-links a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.our-product-card--air-business .our-product-card-actions .is-unavailable {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0.65rem 0.9rem;
+  color: var(--muted);
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+}
+
+@media (max-width: 1023px) {
+  .air-business-hero {
+    grid-template-columns: minmax(220px, 0.72fr) minmax(0, 1.28fr);
+  }
+
+  .air-business-hero-logo {
+    min-height: 240px;
+  }
+
+  .air-business-feature-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  .air-business-landing {
+    gap: 3rem;
+  }
+
+  .air-business-hero {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+    border-radius: 22px;
+    padding: 1.25rem;
+  }
+
+  .air-business-hero-logo {
+    min-height: 210px;
+    border-radius: 17px;
+    padding: 1.5rem;
+  }
+
+  .air-business-hero-logo .product-logo {
+    max-height: 190px;
+  }
+
+  .air-business-hero-content h1 {
+    font-size: clamp(2.5rem, 10vw, 3rem);
+  }
+
+  .air-business-intro {
+    font-size: 1rem;
+  }
+
+  .air-business-release-details {
+    gap: 0.5rem;
+  }
+
+  .air-business-release-details > div {
+    padding: 0.72rem 0.65rem;
+  }
+
+  .air-business-release-details dt {
+    font-size: 0.75rem;
+  }
+
+  .air-business-release-details dd {
+    font-size: 0.88rem;
+  }
+
+  .air-business-actions {
+    display: grid;
+  }
+
+  .air-business-button {
+    width: 100%;
+    min-height: 48px;
+    font-size: 0.96rem;
+  }
+
+  .air-business-feature-grid,
+  .air-business-install-steps {
+    grid-template-columns: 1fr;
+  }
+
+  .air-business-feature-card {
+    min-height: 0;
+  }
+
+  .air-business-language,
+  .air-business-download-section {
+    grid-template-columns: 1fr;
+    align-items: start;
+    gap: 1.25rem;
+    border-radius: 20px;
+  }
+
+  .air-business-language {
+    flex-direction: column;
+  }
+
+  .air-business-language ul {
+    gap: 0.5rem;
+  }
+
+  .air-business-download-action .air-business-button {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .air-business-button {
+    transition: none;
+  }
+}

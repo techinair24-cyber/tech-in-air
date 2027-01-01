@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom'
 import { motion, useReducedMotion } from 'framer-motion'
-import { ArrowRight, Download, ExternalLink } from 'lucide-react'
+import { ArrowRight, ExternalLink } from 'lucide-react'
 import ProductLogo from './ProductLogo'
+import AirBusinessDownloadAction from './AirBusinessDownloadAction'
 
 export default function OurProductsCard({ product, index = 0, compact = false }) {
   const reduceMotion = useReducedMotion()
@@ -32,35 +33,36 @@ export default function OurProductsCard({ product, index = 0, compact = false })
         <p className="our-product-description">{product.shortDescription}</p>
       </div>
       <div className="our-product-card-actions">
-        {product.id === 'air-business' && product.release?.apkDownloadUrl ? (
-          <a
-            href={product.release.apkDownloadUrl}
-            download="Air-Business.apk"
-            className="our-product-primary-action"
-            type="application/vnd.android.package-archive"
-          >
-            Download App <Download size={16} aria-hidden="true" />
-          </a>
-        ) : null}
-        {(product.externalLaunchEnabled && product.officialWebsiteUrl) ? (
-          <a
-            href={product.officialWebsiteUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="our-product-primary-action"
-          >
-            {product.id === 'tech-tools' ? 'Visit Tech Tools' : 'Launch Air Motion AI'} <ExternalLink size={16} aria-hidden="true" />
-          </a>
-        ) : null}
-        <Link
-          to={`/products/${product.slug}`}
-          className={(product.id === 'tech-tools' || product.id === 'air-motion-ai' || product.id === 'air-business') ? 'our-product-secondary-action' : 'our-product-primary-action'}
-        >
-          {product.id === 'tech-tools' || product.id === 'air-motion-ai'
-            ? 'Learn More'
-            : 'Discover the Game'}
-          <ArrowRight size={16} aria-hidden="true" />
-        </Link>
+        {product.actions.map((action) => {
+          const className = action.variant === 'secondary'
+            ? 'our-product-secondary-action'
+            : 'our-product-primary-action'
+
+          if (action.type === 'download') {
+            return <AirBusinessDownloadAction key={action.label} product={product} className={className} />
+          }
+
+          if (action.type === 'officialWebsite') {
+            if (!product.externalLaunchEnabled || !product.officialWebsiteUrl) return null
+            return (
+              <a
+                key={action.label}
+                href={product.officialWebsiteUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={className}
+              >
+                {action.label} <ExternalLink size={16} aria-hidden="true" />
+              </a>
+            )
+          }
+
+          return (
+            <Link key={action.label} to={action.href} className={className}>
+              {action.label} <ArrowRight size={16} aria-hidden="true" />
+            </Link>
+          )
+        })}
       </div>
     </motion.article>
   )

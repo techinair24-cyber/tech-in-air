@@ -8,6 +8,7 @@ import App from './App'
 import './index.css'
 import './styles/ourProducts.css'
 import './styles/newYearEdition.css'
+import './styles/airBusiness.css'
 
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
