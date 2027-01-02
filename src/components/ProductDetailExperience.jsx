@@ -27,6 +27,7 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import ProductLogo from './ProductLogo'
+import TechToolsUserCount from './TechToolsUserCount'
 
 const featureIcons = {
   file: FileText,
@@ -84,6 +85,7 @@ function ProductHero({ product }) {
           <div className="product-experience-stats" aria-label="Tech Tools overview">
             <div><strong>{product.toolCount}</strong><span>Online tools</span></div>
             <div><strong>{product.categoryCount}</strong><span>Categories</span></div>
+            <TechToolsUserCount variant="detail" />
           </div>
         )}
 

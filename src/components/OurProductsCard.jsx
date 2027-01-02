@@ -3,6 +3,7 @@ import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowRight, ExternalLink, Gamepad2 } from 'lucide-react'
 import ProductLogo from './ProductLogo'
 import AirBusinessDownloadAction from './AirBusinessDownloadAction'
+import TechToolsUserCount from './TechToolsUserCount'
 
 export default function OurProductsCard({ product, index = 0, compact = false }) {
   const reduceMotion = useReducedMotion()
@@ -61,15 +62,17 @@ export default function OurProductsCard({ product, index = 0, compact = false })
           if (action.type === 'officialWebsite') {
             if (!product.externalLaunchEnabled || !product.officialWebsiteUrl) return null
             return (
-              <a
-                key={action.label}
-                href={product.officialWebsiteUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={className}
-              >
-                {action.label} <ExternalLink size={16} aria-hidden="true" />
-              </a>
+              <div key={action.label} className="our-product-official-action">
+                {product.id === 'tech-tools' && <TechToolsUserCount variant="card" />}
+                <a
+                  href={product.officialWebsiteUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={className}
+                >
+                  {action.label} <ExternalLink size={16} aria-hidden="true" />
+                </a>
+              </div>
             )
           }
 

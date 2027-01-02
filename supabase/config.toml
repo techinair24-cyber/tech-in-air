@@ -27,6 +27,9 @@ verify_jwt = false
 [functions.store-coupon-admin]
 verify_jwt = true
 
+[functions.tech-tools-user-stats]
+verify_jwt = false
+
 [functions.meta-webhook]
 verify_jwt = false
 

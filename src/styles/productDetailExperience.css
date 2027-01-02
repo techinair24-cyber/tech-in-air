@@ -255,6 +255,30 @@ html.dark .product-experience-release {
   font-size: 0.78rem;
 }
 
+.tech-tools-user-count--detail {
+  min-width: 128px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  padding: 0.75rem 0.9rem;
+  background: color-mix(in srgb, var(--card) 88%, var(--experience-accent));
+}
+
+.tech-tools-user-count--detail strong {
+  color: var(--foreground);
+  font-size: 1.3rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.tech-tools-user-count--detail span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
 .product-experience-actions {
   display: flex;
   align-items: center;

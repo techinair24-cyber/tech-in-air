@@ -328,12 +328,41 @@ html.dark .our-product-status.is-development {
 
 .our-product-card-actions {
   display: flex;
-  min-height: 96px;
+  min-height: 112px;
   flex-direction: column;
   align-items: stretch;
   justify-content: flex-end;
-  gap: 0.55rem;
+  gap: 0.45rem;
   padding: 0 1.35rem 1.35rem;
+}
+
+.our-product-official-action {
+  display: grid;
+  width: 100%;
+  gap: 0.42rem;
+  justify-items: center;
+}
+
+.tech-tools-user-count--card {
+  display: inline-flex;
+  min-height: 22px;
+  align-items: center;
+  justify-content: center;
+  gap: 0.38rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums lining-nums;
+  line-height: 1;
+}
+
+.tech-tools-user-count--card strong {
+  color: var(--foreground);
+  font-size: 0.9rem;
+  font-weight: 850;
+}
+
+.tech-tools-user-count--card span {
+  font-size: 0.78rem;
+  font-weight: 700;
 }
 
 .our-product-primary-action,

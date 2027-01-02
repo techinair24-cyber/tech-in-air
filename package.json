@@ -6,6 +6,9 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "test": "node --test src/lib/airBusinessDownloadStats.test.mjs src/lib/techToolsUserStats.test.mjs",
+    "test:tech-tools-stats": "node --test supabase/tests/tech-tools-user-statistics.test.mjs",
+    "test:air-business-api": "node --test api/air-business-downloads.test.cjs",
     "test:meta-webhook": "node --test supabase/functions/meta-webhook/core.test.mjs"
   },
   "dependencies": {
